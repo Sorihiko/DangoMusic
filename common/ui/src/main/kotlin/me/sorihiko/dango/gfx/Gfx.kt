@@ -189,6 +189,9 @@ interface GlassTextPass {
     /** 开始画；返回 false 表示这一帧什么都画不了 */
     fun begin(view: GlassTextView): Boolean
 
+    /** begin 成功之后：true 表示做不了玻璃，字直接画到屏幕上（颜色按最终颜色给，没有遮罩、光晕和合成） */
+    val drawsDirect: Boolean
+
     /** 画一条没有贴图的竖条（引导线用），颜色约定同上（rgb = 颜色 × 亮度），上下两端的 alpha 可以不同 */
     fun bar(x: Float, y: Float, w: Float, h: Float, r: Float, g: Float, b: Float, alphaTop: Float, alphaBottom: Float)
 

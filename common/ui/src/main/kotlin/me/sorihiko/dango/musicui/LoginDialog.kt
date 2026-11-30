@@ -122,7 +122,7 @@ internal class LoginDialog(private val screen: MusicScreen) {
                 MusicSource.KUGOU -> "Scan with the Kugou Music app"
                 else -> "打开手机网易云音乐 App 扫码"
             })
-            NeteaseLogin.State.SCANNED -> if (native && NativeLogin.message.isNotEmpty()) I18n.text(NativeLogin.message)
+            NeteaseLogin.State.SCANNED -> if (native && NativeLogin.message.isNotEmpty()) I18n.message(NativeLogin.message)
                 else I18n.text("已扫码，请在手机上确认登录")
             NeteaseLogin.State.EXPIRED -> I18n.text("二维码已过期")
             NeteaseLogin.State.ERROR -> I18n.text("出错了，请重试")
@@ -133,7 +133,7 @@ internal class LoginDialog(private val screen: MusicScreen) {
             NeteaseLogin.State.ERROR, NeteaseLogin.State.EXPIRED -> RED
             else -> Theme.TEXT_PRIMARY
         }
-        val detail = if (native && state == NeteaseLogin.State.ERROR && NativeLogin.message.isNotEmpty()) I18n.text(NativeLogin.message) else msg
+        val detail = if (native && state == NeteaseLogin.State.ERROR && NativeLogin.message.isNotEmpty()) I18n.message(NativeLogin.message) else msg
         val lines = ui.wrap2(detail, w - 24f, 12f)
         lines.forEachIndexed { index, shown ->
             ui.text(shown, box.x + (w - ui.width(shown, 12f)) / 2f, qrBox.bottom + (if (lines.size > 1) 18f else 24f) + index * 14f, 12f, msgColor)
@@ -193,7 +193,7 @@ internal class LoginDialog(private val screen: MusicScreen) {
         val dead = { s: NeteaseLogin.State -> s == NeteaseLogin.State.EXPIRED || s == NeteaseLogin.State.ERROR }
         val y = box.y + 66f + qs + 66f
         if (state == NeteaseLogin.State.ERROR && NativeLogin.message.isNotEmpty()) {
-            val lines = ui.wrap2(I18n.text(NativeLogin.message), w - 40f, 12f)
+            val lines = ui.wrap2(I18n.message(NativeLogin.message), w - 40f, 12f)
             lines.forEachIndexed { index, shown -> ui.text(shown, box.x + (w - ui.width(shown, 12f)) / 2f, y + index * 14f, 12f, RED) }
         }
         if (dead(state) && dead(lite)) {

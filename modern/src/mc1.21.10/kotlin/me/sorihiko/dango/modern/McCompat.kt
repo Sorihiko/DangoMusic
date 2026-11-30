@@ -323,7 +323,8 @@ internal object McCompat {
      * （原版自己每次画都会重新绑，不用还原）
      */
     fun beforeDraw() {
-        for (unit in 0 until 4) GL33.glBindSampler(unit, 0)
+        // 我们最多用到 0..5 号单元（GlassText 合成时背景在 4、5 号）
+        for (unit in 0 until 6) GL33.glBindSampler(unit, 0)
     }
 
     // ------------------------------------------------------------ 镜头 / 窗口
@@ -509,7 +510,9 @@ private object ScreenLayer {
             )
             texture = t
             textureView = device.createTextureView(t)
-            // 1.21.10 还没有采样器对象：过滤和边缘方式设在贴图上`n            setFilter(false, false)`n            setClamp(true)
+            // 1.21.10 还没有采样器对象：过滤和边缘方式设在贴图上
+            setFilter(false, false)
+            setClamp(true)
         }
 
         val glId: Int get() = (texture as GlTexture).glId()

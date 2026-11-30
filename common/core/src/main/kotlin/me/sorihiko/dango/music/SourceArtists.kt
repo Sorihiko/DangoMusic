@@ -66,8 +66,10 @@ internal object QqArtists {
     /** 歌手的专辑（新的在前），最多 300 张 */
     fun artistAlbums(mid: String): List<NeteasePlaylist> {
         val out = ArrayList<NeteasePlaylist>()
+        // 翻页按接口返回的原始条数算；out 里会跳过 albumMid 不合法的条目，不能拿它当偏移
+        var begin = 0
         while (out.size < 300) {
-            val data = cgi("music.musichallAlbum.AlbumListServer", "GetAlbumList", albumParams(mid, out.size, 80))
+            val data = cgi("music.musichallAlbum.AlbumListServer", "GetAlbumList", albumParams(mid, begin, 80))
             val list = data.array("albumList")
             for (el in list) {
                 if (!el.isJsonObject) continue
@@ -78,7 +80,8 @@ internal object QqArtists {
                 out += NeteasePlaylist(id, cleanSourceText(al.text("albumName")), al.number("totalNum").toInt(),
                     "https://y.gtimg.cn/music/photo_new/T002R300x300M000$albumMid.jpg", false)
             }
-            if (list.size() == 0 || out.size >= data.number("total")) break
+            begin += list.size()
+            if (list.size() == 0 || begin >= data.number("total")) break
         }
         return out
     }

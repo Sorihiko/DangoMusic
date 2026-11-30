@@ -32,6 +32,9 @@ class PartyRequest(
         /** 一次请求最多带多少首歌 */
         const val MAX_TRACKS = 200
 
+        /** 整条请求最多多少字节：一起听歌中转（relay/worker.js 的 MAX_BODY）只收 16 KB 以内的请求体，留点余量 */
+        const val MAX_BODY_BYTES = 15 * 1024
+
         /** 太旧的请求（比如房主刚重连、读到之前留下的）不再执行 */
         const val MAX_AGE_MS = 15_000L
 
@@ -50,6 +53,24 @@ class PartyRequest(
                     r.tracks.take(MAX_TRACKS).forEach { add(PartyTrackCodec.write(it)) }
                 }.toString())
             }
+
+        /**
+         * 和 [write] 一样，但列表太大时以 [PartyRequest.track] 为中心逐步缩短，直到整条请求不超过 [MAX_BODY_BYTES]；
+         * 缩到不足两首就不带列表。
+         */
+        fun writeFitted(r: PartyRequest, serverTimestamp: com.google.gson.JsonElement): JsonObject {
+            var tracks = r.tracks.take(MAX_TRACKS)
+            while (true) {
+                val body = write(PartyRequest(r.id, r.by, r.name, r.op, r.pos, r.at, r.track, tracks), serverTimestamp)
+                if (tracks.isEmpty() || body.toString().toByteArray(Charsets.UTF_8).size <= MAX_BODY_BYTES) return body
+                val keep = tracks.size * 3 / 4
+                tracks = if (keep < 2) emptyList() else {
+                    val at = tracks.indexOfFirst { it.key == r.track?.key }.coerceAtLeast(0)
+                    val from = (at - keep / 4).coerceIn(0, tracks.size - keep)
+                    tracks.subList(from, from + keep)
+                }
+            }
+        }
 
         fun read(o: JsonObject?): PartyRequest? {
             if (o == null) return null

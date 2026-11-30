@@ -142,7 +142,8 @@ void main() {
     vec3 rim = mix(vec3(1.0), hue, 0.35) * (fres * 1.1 + spec * 0.7) * (0.45 + 0.55 * lit);
     vec3 inner = hue * emission * (0.2 + 0.8 * lit);
     vec3 lightC = (inner + rim) * brightness;
-    vec3 glassC = bg * 0.78 + max(lightC, vec3(0.0));
+    // 字里的颜色（tintText）：玻璃就是字本身，把透过来的画面染上字的颜色（像彩色玻璃）
+    vec3 glassC = bg * 0.78 * mix(vec3(1.0), hue, tintText) + max(lightC, vec3(0.0));
     vec3 solidC = mix(vec3(1.0), hue, tintText) * (0.35 + 0.65 * lit) * brightness + inner * 0.4;
     vec3 body = mix(glassC, solidC, solid);
     float a = cov * opacity;
@@ -172,6 +173,8 @@ void main() {
 
     /** 0 = 没在画，1 = 画进遮罩（玻璃），2 = 直接画到屏幕（做不了玻璃时） */
     private var mode = 0
+
+    override val drawsDirect: Boolean get() = mode == 2
 
     // ---------------------------------------------------------------- 初始化
 
@@ -261,7 +264,7 @@ void main() {
         if (usable()) {
             savedFbo = GL11.glGetInteger(GL30.GL_FRAMEBUFFER_BINDING)
             try {
-                backdrop.capture(frost = false)
+                // 背景（玻璃后面的画面）在 composite 里才截：这时还不知道是不是实心字
                 val prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
                 ensureTargets(w, h)
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex)
@@ -367,7 +370,24 @@ void main() {
 
     private val savedUnits = IntArray(6)
 
+    /** 截背景出过错：之后玻璃字都按实心字画（不影响发光和实心字） */
+    private var backdropFailed = false
+
     private fun composite(s: GlassTextStyle) {
+        // 玻璃才要后面的画面；实心字（默认）不用截（和 modern 一样）。
+        // 先切回原来的画面再截：遮罩里的字是单独画的，不会被截进去
+        var solid = s.solid || backdropFailed
+        if (!solid) {
+            GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, savedFbo)
+            restoreViewport()
+            try {
+                backdrop.capture(frost = false)
+            } catch (t: Throwable) {
+                DangoLogger.warn("Glass text backdrop failed, drawing solid text instead: {}", t.toString())
+                backdropFailed = true
+                solid = true
+            }
+        }
         GL11.glDisable(GL11.GL_DEPTH_TEST)
         GL11.glDisable(GL11.GL_ALPHA_TEST)
         GL11.glDisable(GL11.GL_CULL_FACE)
@@ -444,12 +464,13 @@ void main() {
             GL20.glUniform1f(u("emission"), s.emission.coerceAtLeast(0f))
             GL20.glUniform1f(u("haloAmt"), s.halo.coerceAtLeast(0f))
             GL20.glUniform1f(u("frost"), s.frost.coerceIn(0f, 1f))
-            GL20.glUniform1f(u("solid"), if (s.solid) 1f else 0f)
+            GL20.glUniform1f(u("solid"), if (solid) 1f else 0f)
             bindUnit(1, down[0].texture)
             bindUnit(2, down[1].texture)
             bindUnit(3, up[0].texture)
-            bindUnit(4, backdrop.sharpTexture)
-            bindUnit(5, backdrop.softTexture)
+            // 实心字不采样后面的画面，随便绑一张有效的贴图就行（遮罩）
+            bindUnit(4, if (solid) mask.texture else backdrop.sharpTexture)
+            bindUnit(5, if (solid) mask.texture else backdrop.softTexture)
             bindUnit(0, mask.texture)
             GL11.glEnable(GL11.GL_BLEND)
             // 颜色是预乘的；目标的 alpha 不动

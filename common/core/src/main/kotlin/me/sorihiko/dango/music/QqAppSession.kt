@@ -100,9 +100,8 @@ internal class QqAppSession(
         if (fresh.isEmpty()) return null
         if (!data.has("loginType")) data.addProperty("loginType", account.loginType)
         val renewed = candidate(id, fresh, data, CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER))
-        // 续期回包可能不再带 refresh_token 之类：缺的沿用旧的
-        val fields = renewed.account.renewal ?: return null
-        for ((name, value) in account.renewal.entrySet()) if (!fields.has(name)) fields.add(name, value)
+        // 续期回包可能不再带 refresh_key / refresh_token 之类：缺的沿用旧的
+        val fields = QqRenewal.renewed(data, account.renewal) ?: return null
         val confirmed = verify(renewed, { true })
         if (confirmed.code != 0L) return null
         DangoLogger.info("QQ Music login renewed")

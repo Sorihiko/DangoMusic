@@ -4,6 +4,8 @@ import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL12
 import org.lwjgl.opengl.GL30
+import org.lwjgl.opengl.EXTFramebufferObject
+import org.lwjgl.opengl.GLContext
 
 import java.awt.Color
 import java.awt.Font
@@ -152,6 +154,12 @@ class UiFont(
     }
 
     private fun genAtlasTexture(atlasW: Int, data: ByteBuffer): Int {
+        // 和 CjkFont 一样：上传完把原来绑定的贴图和解包设置还回去，不打乱 MC 的状态
+        val prevTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        val prevAlign = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT)
+        val prevRow = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH)
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 1)
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0)
         val id = GL11.glGenTextures()
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id)
         GL11.glTexImage2D(
@@ -165,13 +173,20 @@ class UiFont(
             GL11.GL_UNSIGNED_BYTE,
             data
         )
-        // 图集是 64px，UI 常以 11~16px 绘制，用 mipmap 避免缩小时的锯齿和闪烁
-        GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR)
+        // 图集是 64px，UI 常以 11~16px 绘制，用 mipmap 避免缩小时的锯齿和闪烁；老显卡没有 mipmap 生成就只用线性过滤
+        val caps = GLContext.getCapabilities()
+        when {
+            caps.OpenGL30 -> GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
+            caps.GL_EXT_framebuffer_object -> EXTFramebufferObject.glGenerateMipmapEXT(GL11.GL_TEXTURE_2D)
+        }
+        val mipmap = caps.OpenGL30 || caps.GL_EXT_framebuffer_object
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, if (mipmap) GL11.GL_LINEAR_MIPMAP_LINEAR else GL11.GL_LINEAR)
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR)
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE)
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE)
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, 0)
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex)
+        GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, prevAlign)
+        GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, prevRow)
         return id
     }
 }

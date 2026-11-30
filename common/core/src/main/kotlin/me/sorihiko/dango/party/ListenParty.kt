@@ -376,9 +376,10 @@ object ListenParty {
         worker.execute {
             val net = transport
             val r = PartyRequest(newCode(), net.uid, myName(), op, pos, 0L, track, tracks)
-            var ok = net.put("rooms/$c/req", PartyRequest.write(r, sv())) != null
-            if (!ok && tracks.isNotEmpty() && (net.lastStatus == 401 || net.lastStatus == 403) && code == c) {
-                // 房间所在的 Firebase 还是旧的数据库规则（不认识整个列表）：退回只发这一首
+            var ok = net.put("rooms/$c/req", PartyRequest.writeFitted(r, sv())) != null
+            if (!ok && tracks.isNotEmpty() && (net.lastStatus == 401 || net.lastStatus == 403 || net.lastStatus == 413) && code == c) {
+                // 401 / 403：房间所在的 Firebase 还是旧的数据库规则（不认识整个列表）；
+                // 413：中转仍嫌请求太大（比如部署的 Worker 上限更小）。都退回只发这一首
                 val single = PartyRequest(newCode(), net.uid, myName(), op, pos, 0L, track)
                 ok = net.put("rooms/$c/req", PartyRequest.write(single, sv())) != null
             }

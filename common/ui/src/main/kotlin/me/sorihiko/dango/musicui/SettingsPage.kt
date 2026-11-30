@@ -55,7 +55,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
     )
 
     /** 显示成百分比的选项 */
-    private val percentKeys = setOf("volume", "glowRadius", "posX", "posY", "cockpitTint")
+    private val percentKeys = setOf("volume", "envStrength", "glowRadius", "posX", "posY", "cockpitTint")
 
     private val tabs: List<List<Group>> by lazy { buildSettings() }
 

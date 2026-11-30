@@ -183,6 +183,8 @@ Room %s is empty	房间 %s 已经没人了
 Unable to connect to Firebase: %s	连不上 Firebase（%s）
 Failed to create room: %s	创建房间失败（%s）
 Failed to join room: %s	加入失败（%s）
+Failed to change the setting: %s	设置失败（%s）
+Couldn't send your action to the host: %s	操作没发出去（%s）
 Reset	重置
 NetEase	网易云
 QQ Music	QQ 音乐

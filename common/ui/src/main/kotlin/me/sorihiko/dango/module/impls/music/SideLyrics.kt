@@ -101,6 +101,9 @@ internal class SideLyrics {
     private var italicTan = 0f
     private var alignRight = false
     private val rgb = FloatArray(3)
+    /** 这一帧 begin 之后：字是不是直接画到屏幕上（见 [GlassTextPass.drawsDirect]），以及"字里的颜色" */
+    private var direct = false
+    private var tint = 0f
 
     fun draw(frame: Frame?, s: Settings) {
         val platform = DangoClient.platform
@@ -188,6 +191,8 @@ internal class SideLyrics {
         )
         val pass = DangoClient.gfx.glassText
         if (!pass.begin(view)) return
+        direct = pass.drawsDirect
+        tint = style.tintText
         try {
             tc.push()
             try {
@@ -326,7 +331,11 @@ internal class SideLyrics {
     private fun ink(text: String, x: Float, size: Float, lit: Float, alpha: Float) {
         val l = lit.coerceIn(0f, 1f)
         val a = (alpha * appear).coerceIn(0f, 1f)
-        tc.color(rgb[0] * l, rgb[1] * l, rgb[2] * l, a)
+        if (direct) {
+            // 直接画到屏幕：没有合成着色器替我们按"字里的颜色"把字调白，这里自己调
+            fun c(v: Float) = (1f + (v - 1f) * tint) * l
+            tc.color(c(rgb[0]), c(rgb[1]), c(rgb[2]), a)
+        } else tc.color(rgb[0] * l, rgb[1] * l, rgb[2] * l, a)
         tc.smoothText(text, x, 0f, size, FONT)
     }
 

@@ -451,7 +451,8 @@ internal object McCompat {
      * （原版自己每次画都会重新绑，不用还原）
      */
     fun beforeDraw() {
-        for (unit in 0 until 4) GL33.glBindSampler(unit, 0)
+        // 我们最多用到 0..5 号单元（GlassText 合成时背景在 4、5 号）
+        for (unit in 0 until 6) GL33.glBindSampler(unit, 0)
     }
 
     // ------------------------------------------------------------ 像素字

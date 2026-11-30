@@ -19,8 +19,17 @@ internal object QqRenewal {
     private val KEPT = listOf("refresh_key", "refresh_token", "openid", "unionid", "str_musicid")
 
     /** 从换票回包里挑出续期要用的字段；没有 refresh_key 时返回 null（这种登录续不了） */
-    fun fields(data: JsonObject): JsonObject? {
-        if (data.text("refresh_key").isEmpty()) return null
+    fun fields(data: JsonObject): JsonObject? =
+        if (data.text("refresh_key").isEmpty()) null else pick(data)
+
+    /** 续期回包挑字段：回包没带的（包括 refresh_key / refresh_token）沿用 [old] 里的；合并后仍没有 refresh_key 返回 null */
+    fun renewed(data: JsonObject, old: JsonObject): JsonObject? {
+        val fields = pick(data)
+        for ((name, value) in old.entrySet()) if (!fields.has(name)) fields.add(name, value)
+        return fields.takeIf { it.text("refresh_key").isNotEmpty() }
+    }
+
+    private fun pick(data: JsonObject): JsonObject {
         val now = System.currentTimeMillis()
         return JsonObject().apply {
             for (name in KEPT) data.text(name).takeIf { it.isNotEmpty() }?.let { addProperty(name, it) }

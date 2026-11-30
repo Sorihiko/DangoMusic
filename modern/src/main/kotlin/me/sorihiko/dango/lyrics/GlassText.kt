@@ -161,7 +161,8 @@ void main() {
     vec3 rim = mix(vec3(1.0), hue, 0.35) * (fres * 1.1 + spec * 0.7) * (0.45 + 0.55 * lit);
     vec3 inner = hue * emission * (0.2 + 0.8 * lit);
     vec3 lightC = (inner + rim) * brightness;
-    vec3 glassC = bg * 0.78 + max(lightC, vec3(0.0));
+    // 字里的颜色（tintText）：玻璃就是字本身，把透过来的画面染上字的颜色（像彩色玻璃）
+    vec3 glassC = bg * 0.78 * mix(vec3(1.0), hue, tintText) + max(lightC, vec3(0.0));
     vec3 solidC = mix(vec3(1.0), hue, tintText) * (0.35 + 0.65 * lit) * brightness + inner * 0.4;
     vec3 body = mix(glassC, solidC, solid);
     float a = cov * opacity;
@@ -206,6 +207,8 @@ void main() {
 
     /** 0 = 没在画，1 = 画进遮罩（玻璃），2 = 直接画到屏幕（做不了玻璃时） */
     private var mode = 0
+
+    override val drawsDirect: Boolean get() = mode == 2
 
     // ---------------------------------------------------------------- 初始化
 
