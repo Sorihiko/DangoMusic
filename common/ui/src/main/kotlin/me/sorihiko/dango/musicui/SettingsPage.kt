@@ -235,7 +235,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
             mm.get(LyricsModule::class.java),
             deps = mapOf(
                 "distance" to "worldMode", "facePlayer" to "worldMode", "keepAway" to "worldMode", "stayOnScreen" to "worldMode", "aboveGround" to "worldMode", "spread" to "worldMode",
-                "glowNightOnly" to "glow", "glowStrength" to "glow", "glowRadius" to "glow",
+                "glowNightOnly" to "glow", "customGlow" to "glow", "glowColor" to "customGlow", "glowStrength" to "glow", "glowRadius" to "glow",
                 "wiggleFps" to "wiggle", "wiggleAmount" to "wiggle",
                 "flashSize" to "textFlash",
                 "danceAuto" to "dance", "danceTap" to "dance", "danceSpin" to "dance", "danceAmount" to "dance", "danceOffset" to "dance",
@@ -258,7 +258,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
             Group("Position", "Where the lyrics float", ly.m, false, ly.take(listOf("distance", "facePlayer", "keepAway", "stayOnScreen", "aboveGround", "spread"))),
             Group("Translation", "Under each line", ly.m, false, ly.take(listOf("translation", "translationColor", "translationAnimation", "translationWiggle"))),
             Group("Cockpit lyrics", "Along the side of the screen", ly.m, false, ly.take(listOf("cockpit", "cockpitSide", "cockpitColors", "cockpitColor", "cockpitTint", "cockpitGlass", "cockpitInertia"))),
-            Group("Glow", "Deep Glow", ly.m, false, ly.take(listOf("glow", "glowNightOnly", "glowStrength", "glowRadius"))),
+            Group("Glow", "Deep Glow", ly.m, false, ly.take(listOf("glow", "glowNightOnly", "customGlow", "glowColor", "glowStrength", "glowRadius"))),
             Group("Motion", "Animation", ly.m, false, ly.take(listOf("wiggle", "wiggleFps", "wiggleAmount", "textFlash", "wordPop", "flashSize"))),
             Group("Dance", "Mobs on the beat", ly.m, false, ly.take(listOf("dance", "danceAuto", "danceTap", "danceSpin", "danceSpinSpeed", "danceAmount", "danceOffset"))),
         )
@@ -618,10 +618,21 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         }
         var y = b.y + headH
         val moduleOff = !g.owner.enabled
+        // 依赖可以串起来（发光颜色 → 自定义发光颜色 → 发光）：上游任何一个关着都算关
+        val upstream = g.rows.filter { it.value is BooleanValue && it.dep != null }.associate { it.value to it.dep }
+        fun depOn(d: BooleanValue?): Boolean {
+            var cur = d
+            var hops = 0
+            while (cur != null && hops++ < 8) {
+                if (!cur.get()) return false
+                cur = upstream[cur]
+            }
+            return true
+        }
         for (r in g.rows) {
             ctx.drawShape(LayoutBounds(x, y, iw, 1f), ShapeStyle(Color(1f, 1f, 1f, 0.06f)))
             // 依赖的开关 / 整个模块关掉时变暗：渐变过去，不是一下子变
-            val dim = moduleOff || (r.dep != null && !r.dep.get())
+            val dim = moduleOff || !depOn(r.dep)
             val target = if (dim) 0.4f else 1f
             val alpha = rowFade.getOrPut(r) { Spring(170f, 26f, target) }.tick(target).coerceIn(0.4f, 1f)
             val faded = alpha < 0.999f

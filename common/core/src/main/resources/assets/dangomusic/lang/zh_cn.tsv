@@ -338,6 +338,10 @@ Tap BPM	自己点 BPM
 Left-click 16 times on the beat to set the BPM yourself; counting starts with your first click (recommended, most accurate)	跟着节拍左键点 16 下自己定 BPM，点第一下才开始算（最推荐，最准）
 Night glow only	只在晚上发光
 Turn glow off in daylight and back on when it gets dark	白天关掉发光，天黑了自动打开
+Custom glow color	自定义发光颜色
+Off: the glow takes the lyric's own color. On: tint it with the color below	关闭时光晕跟随字色，打开后用下面的颜色给光晕染色
+Glow color	发光颜色
+Glow tint, multiplied onto the lyric color (works best with white or light lyrics)	光晕的颜色，会叠在字色上（白色或浅色歌词效果最好）
 Kugou rejected the login (error %s). Refresh the QR code and try again.	酷狗拒绝了这次登录（错误 %s），请刷新二维码重试。
 Environment audio	环境音效
 Sound around you	音乐跟着环境变

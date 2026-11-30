@@ -109,6 +109,12 @@ class LyricsModule : Module() {
     @ModuleValue("Night glow only", "Turn glow off in daylight and back on when it gets dark")
     private val glowNightOnly = BooleanValue(false)
 
+    @ModuleValue("Custom glow color", "Off: the glow takes the lyric's own color. On: tint it with the color below")
+    private val customGlow = BooleanValue(false)
+
+    @ModuleValue("Glow color", "Glow tint, multiplied onto the lyric color (works best with white or light lyrics)")
+    private val glowColor = ColorValue(0xFFFFFF)
+
     @ModuleValue("Glow strength", "Glow brightness")
     private val glowStrength = FloatValue(0f, 3f, 0.3f, 2)
 
@@ -432,8 +438,12 @@ class LyricsModule : Module() {
                             } finally {
                                 glowPass = false
                             }
-                            // 光晕是字本身的颜色扩散出去，不另外染色
-                            deepGlow.end(1f, 1f, 1f, glowAmount * 4f, glowRadius.value)
+                            // 光晕是字本身的颜色扩散出去；开了自定义发光颜色就再乘上这个颜色
+                            val tint = if (customGlow.get()) glowColor.value else 0xFFFFFF
+                            deepGlow.end(
+                                (tint shr 16 and 0xFF) / 255f, (tint shr 8 and 0xFF) / 255f, (tint and 0xFF) / 255f,
+                                glowAmount * 4f, glowRadius.value,
+                            )
                         }
                     } catch (t: Throwable) {
                         // 发光出任何错都不影响歌词本身：关掉发光，下面照常画字
