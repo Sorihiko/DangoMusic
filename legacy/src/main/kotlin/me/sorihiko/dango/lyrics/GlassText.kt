@@ -27,7 +27,7 @@ import kotlin.math.max
  *   2. 把字画到一张离屏遮罩上：alpha = 玻璃在哪，rgb = 这块玻璃自己发多少光；画的时候带透视（倾斜）
  *   3. 遮罩逐级缩小模糊：小半径的几级拿来当“高度”，算出玻璃表面的法线（字中间厚、边上薄）；
  *      再逐级放大叠回来，得到发光的光晕
- *   4. 合成：字的范围里沿法线折射取背后的画面（带一点色散），玻璃吸收一点光、里面透出封面色的光，
+ *   4. 合成：字的范围里沿法线折射取背后的画面（带一点色散），玻璃吸收一点光、里面透出字的颜色，
  *      边缘按菲涅耳和左上角的光打出亮边；字外面叠光晕
  *
  * 显卡做不了（没有 GL 3.0 / 着色器编译失败）时，字直接画到屏幕上，透视照样有。
@@ -169,6 +169,9 @@ void main() {
     private var savedFbo = 0
     private val savedViewport = BufferUtils.createIntBuffer(16)
     private val savedClear = BufferUtils.createFloatBuffer(16)
+    /** begin 之前的颜色写入开关（开着 3D 立体时 MC 会关掉其中几个通道），end 里原样还回去 */
+    private val savedColorMask = BufferUtils.createByteBuffer(16)
+    private var colorMaskSaved = false
     private var caps: GlCaps.Saved? = null
 
     /** 0 = 没在画，1 = 画进遮罩（玻璃），2 = 直接画到屏幕（做不了玻璃时） */
@@ -274,6 +277,10 @@ void main() {
                 // 清屏颜色临时设成透明黑，清完改回去（MC 自己缓存着天空颜色）
                 savedClear.clear()
                 GL11.glGetFloat(GL11.GL_COLOR_CLEAR_VALUE, savedClear)
+                // 遮罩和后面的模糊都要四个通道全写；原来的开关记下来，end 里还原
+                savedColorMask.clear()
+                GL11.glGetBoolean(GL11.GL_COLOR_WRITEMASK, savedColorMask)
+                colorMaskSaved = true
                 GL11.glColorMask(true, true, true, true)
                 GL11.glClearColor(0f, 0f, 0f, 0f)
                 GL11.glClear(GL11.GL_COLOR_BUFFER_BIT)
@@ -283,6 +290,7 @@ void main() {
                 disable(t)
                 GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, savedFbo)
                 restoreViewport()
+                restoreColorMask()
             }
         }
 
@@ -355,11 +363,18 @@ void main() {
             GL20.glUseProgram(0)
             if (m == 1) GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, savedFbo)
             restoreViewport()
+            restoreColorMask()
             GL11.glBlendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA)
             caps?.let { GlCaps.restore(it) }
             caps = null
             LegacyGfx.resetColorAndTexture()
         }
+    }
+
+    private fun restoreColorMask() {
+        if (!colorMaskSaved) return
+        colorMaskSaved = false
+        GL11.glColorMask(savedColorMask.get(0).toInt() != 0, savedColorMask.get(1).toInt() != 0, savedColorMask.get(2).toInt() != 0, savedColorMask.get(3).toInt() != 0)
     }
 
     private fun restoreViewport() {

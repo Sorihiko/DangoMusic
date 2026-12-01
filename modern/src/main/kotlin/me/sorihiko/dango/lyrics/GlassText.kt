@@ -459,8 +459,10 @@ void main() {
 
     private fun composite(s: GlassTextStyle) {
         // 玻璃才要后面的画面；实心字（默认）不用截。
-        // 26.x 选 Vulkan 时 HUD 画在单独的离屏层上，截到的只有 HUD 没有世界，这时也画成实心字
-        val solid = s.solid || McCompat.offscreenGl
+        // 26.x 选 Vulkan 时也能做玻璃：这时读取帧缓冲是读回来的游戏画面（VulkanBridge.scene），
+        // 和灵动岛的玻璃一样截它；capture 会标记 glassUsed，让下一帧继续读回。
+        // 但读回的画面晚两帧左右，直接透出清晰的画面转视角时会拖影，所以只用模糊过的那张（磨砂玻璃，见下面的 frost）
+        val solid = s.solid
         if (!solid) {
             restoreFramebuffers(savedFbo, savedReadFbo)
             restoreViewport()
@@ -538,7 +540,7 @@ void main() {
             GL20.glUniform1f(u("refraction"), s.refraction.coerceAtLeast(0f))
             GL20.glUniform1f(u("emission"), s.emission.coerceAtLeast(0f))
             GL20.glUniform1f(u("haloAmt"), s.halo.coerceAtLeast(0f))
-            GL20.glUniform1f(u("frost"), s.frost.coerceIn(0f, 1f))
+            GL20.glUniform1f(u("frost"), if (McCompat.offscreenGl) 1f else s.frost.coerceIn(0f, 1f))
             GL20.glUniform1f(u("solid"), if (solid) 1f else 0f)
             GL20.glUniform1f(u("premul"), if (premultiplied) 1f else 0f)
             bindUnit(1, downTex[0])

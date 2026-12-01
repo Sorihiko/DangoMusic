@@ -471,12 +471,36 @@ class LyricsModule : Module() {
         }
     }
 
+    /** 驾驶舱歌词现在画的是哪首歌、从什么时候开始的（换歌后等新封面用） */
+    private var sideKey: String? = null
+    private var sideKeyNanos = 0L
+    /** 上一帧传给驾驶舱的是不是封面色；换歌后是不是还在沿用上一首的封面色 */
+    private var sideShown = false
+    private var sideCarry = false
+    /** 换歌后最多等新封面这么久，等不到就回到默认色 */
+    private val coverWaitNanos = 6_000_000_000L
+    /** 有的音源（酷狗）封面地址要晚一点才补上：换歌后这么久之内，地址是空的也先不当成没有封面 */
+    private val coverUrlGraceNanos = 1_500_000_000L
+
     /** 驾驶舱歌词：把这一帧的歌词、进度、封面主色交给 [SideLyrics] */
     private fun drawSide(s: NowPlaying?) {
         val frame = s?.let {
             val lyrics = currentKey?.let { key -> lyricsFor(key) }
             val pos = songPos.toLong()
-            val shown = cover.shownKey == it.key
+            val now = System.nanoTime()
+            if (it.key != sideKey) {
+                sideKey = it.key
+                sideKeyNanos = now
+                // 上一首正显示着封面色才沿用；已经退回默认色的不再绕回更早的封面色
+                sideCarry = sideShown
+            }
+            // 新封面还在下载时先沿用上一首封面的颜色，颜色才是"旧色 → 新色"，不会先绕到默认色。
+            // 这首歌没有封面、或者等了几秒还没下来，就改用默认色，之后不再回头
+            val age = now - sideKeyNanos
+            val coverComing = it.track.coverUrl.isNotEmpty() || age < coverUrlGraceNanos
+            if (cover.shownKey == null || !coverComing || age >= coverWaitNanos) sideCarry = false
+            val shown = cover.shownKey == it.key || sideCarry
+            sideShown = shown
             SideLyrics.Frame(
                 key = it.key,
                 title = it.title,
@@ -489,6 +513,11 @@ class LyricsModule : Module() {
                 beat = if (!MusicPlayer.external) MusicPlayer.beatPulse(MusicPlayer.shownPositionMs) else 0f,
                 visible = cockpit.get() && !DangoClient.platform.chatOpen,
             )
+        }
+        if (s == null) {
+            sideKey = null
+            sideShown = false
+            sideCarry = false
         }
         side.draw(frame, SideLyrics.Settings(
             right = cockpitSide.value == 1,

@@ -51,9 +51,9 @@ internal class SideLyrics {
         /** 当前行；-1 = 第一句之前（显示歌名那一行） */
         val index: Int,
         val positionMs: Long,
-        /** 封面主色（0xRRGGBB；封面还没出来时传默认色） */
+        /** 封面主色（0xRRGGBB）。换歌后新封面还没出来时先传上一首的，没有封面或等不到才传默认色 */
         val accent: Int,
-        /** 封面的几种代表色（封面渐变、极光用；没有时传空） */
+        /** 封面的几种代表色（封面渐变、极光用）。同上：先传上一首的，没有时传空 */
         val palette: List<Int>,
         /** 0..1，踩点时变大 */
         val beat: Float,
@@ -97,6 +97,9 @@ internal class SideLyrics {
     private var customG = 1f
     private var customB = 1f
     private var palette: List<Int> = emptyList()
+    /** 换封面时上一组色板，和已经过渡到新色板多少（0..1）：渐变 / 极光不会一下子跳色 */
+    private var paletteOld: List<Int> = emptyList()
+    private var paletteMix = 1f
     private var timeSec = 0f
     private var italicTan = 0f
     private var alignRight = false
@@ -150,7 +153,19 @@ internal class SideLyrics {
         colorMode = s.colors
         normalized((s.color shr 16 and 0xFF) / 255f, (s.color shr 8 and 0xFF) / 255f, (s.color and 0xFF) / 255f, rgb)
         customR = rgb[0]; customG = rgb[1]; customB = rgb[2]
-        palette = f.palette
+        if (f.palette != palette) {
+            if (f.palette == paletteOld && paletteMix < 1f && !gap) {
+                // 过渡到一半又变回去：原路退回，不跳色
+                paletteOld = palette
+                palette = f.palette
+                paletteMix = 1f - paletteMix
+            } else {
+                paletteOld = palette
+                palette = f.palette
+                paletteMix = if (gap) 1f else 0f
+            }
+        }
+        if (paletteMix < 1f) paletteMix = (paletteMix + dt / PALETTE_FADE_S).coerceAtMost(1f)
 
         // ---------------------------------------------------------------- 布局（逻辑像素，按窗口缩放）
         val k = min(platform.windowWidth / 1280f, platform.windowHeight / 800f).coerceAtLeast(0.5f)
@@ -245,8 +260,8 @@ internal class SideLyrics {
                 var sung = sungCharacters(line, f.positionMs, next)
                 if (text != line.text) {
                     // 太长被截成 "..." 时，按截断后能看到的字数换算进度，省略号保持暗色
-                    val full = line.text.count { !it.isWhitespace() }.coerceAtLeast(1)
-                    val shownCount = text.removeSuffix("...").count { !it.isWhitespace() }
+                    val full = letters(line.text).coerceAtLeast(1)
+                    val shownCount = letters(text.removeSuffix("..."))
                     sung = (sung * shownCount / full).coerceAtMost(shownCount.toFloat())
                 }
                 drawLine(text, area, baseline, size, fade, sung, r)
@@ -343,21 +358,35 @@ internal class SideLyrics {
     private fun setColor(u: Float, row: Int) {
         when (colorMode) {
             COCKPIT_CUSTOM -> { rgb[0] = customR; rgb[1] = customG; rgb[2] = customB }
-            COCKPIT_GRADIENT -> if (palette.size >= 2) paletteAt(u.coerceIn(0f, 1f) * (palette.size - 1), false) else accent()
-            COCKPIT_RAINBOW -> hsv(frac(u * 0.55f + row * 0.06f + timeSec * 0.12f), 0.72f)
-            COCKPIT_AURORA -> if (palette.size >= 2) {
-                paletteAt(frac(u * 0.6f - timeSec * 0.08f + row * 0.05f) * palette.size, true)
-            } else {
-                // 只有一种封面色：在它和旁边的色相之间来回流动
-                accent()
-                val t = (kotlin.math.sin((u * 3f - timeSec * 0.9f + row * 0.4f).toDouble()).toFloat() + 1f) / 2f
-                val r0 = rgb[0]; val g0 = rgb[1]; val b0 = rgb[2]
-                rgb[0] = r0 + (b0 - r0) * t * 0.6f
-                rgb[1] = g0 + (r0 - g0) * t * 0.6f
-                rgb[2] = b0 + (g0 - b0) * t * 0.6f
-                normalized(rgb[0], rgb[1], rgb[2], rgb)
+            COCKPIT_GRADIENT, COCKPIT_AURORA -> {
+                fromPalette(palette, u, row)
+                if (paletteMix < 1f) {
+                    // 刚换封面：从上一组色板的颜色慢慢过渡过来
+                    val r1 = rgb[0]; val g1 = rgb[1]; val b1 = rgb[2]
+                    fromPalette(paletteOld, u, row)
+                    normalized(mix(rgb[0], r1, paletteMix), mix(rgb[1], g1, paletteMix), mix(rgb[2], b1, paletteMix), rgb)
+                }
             }
+            COCKPIT_RAINBOW -> hsv(frac(u * 0.55f + row * 0.06f + timeSec * 0.12f), 0.72f)
             else -> accent()
+        }
+    }
+
+    /** 封面渐变 / 极光在色板 [p] 上的颜色（[colorMode] 决定是哪一种）；色板不够两种颜色时退回封面主色 */
+    private fun fromPalette(p: List<Int>, u: Float, row: Int) {
+        if (colorMode == COCKPIT_GRADIENT) {
+            if (p.size >= 2) paletteAt(p, u.coerceIn(0f, 1f) * (p.size - 1), false) else accent()
+        } else if (p.size >= 2) {
+            paletteAt(p, frac(u * 0.6f - timeSec * 0.08f + row * 0.05f) * p.size, true)
+        } else {
+            // 只有一种封面色：在它和旁边的色相之间来回流动
+            accent()
+            val t = (kotlin.math.sin((u * 3f - timeSec * 0.9f + row * 0.4f).toDouble()).toFloat() + 1f) / 2f
+            val r0 = rgb[0]; val g0 = rgb[1]; val b0 = rgb[2]
+            rgb[0] = r0 + (b0 - r0) * t * 0.6f
+            rgb[1] = g0 + (r0 - g0) * t * 0.6f
+            rgb[2] = b0 + (g0 - b0) * t * 0.6f
+            normalized(rgb[0], rgb[1], rgb[2], rgb)
         }
     }
 
@@ -365,8 +394,8 @@ internal class SideLyrics {
         rgb[0] = glowR; rgb[1] = glowG; rgb[2] = glowB
     }
 
-    /** 封面色板上第 [at] 个位置（小数在相邻两个颜色之间插值）；[wrap] = 最后一个接回第一个 */
-    private fun paletteAt(at: Float, wrap: Boolean) {
+    /** 色板 [palette] 上第 [at] 个位置（小数在相邻两个颜色之间插值）；[wrap] = 最后一个接回第一个 */
+    private fun paletteAt(palette: List<Int>, at: Float, wrap: Boolean) {
         val n = palette.size
         val i = floor(at).toInt()
         val t = at - i
@@ -516,6 +545,8 @@ internal class SideLyrics {
         const val SWAY_PX = 26f
         const val SWAY_K = 227f
         const val SWAY_C = 16.6f
+        /** 换封面后色板过渡多久（秒） */
+        const val PALETTE_FADE_S = 0.6f
 
         fun frac(x: Float): Float = x - floor(x)
         fun mix(a: Float, b: Float, t: Float): Float = a + (b - a) * t
@@ -532,24 +563,30 @@ internal class SideLyrics {
             out[2] = (b / peak).coerceIn(0f, 1f)
         }
 
-        fun ktvEndMs(line: LyricLine, nextLineMs: Long): Long {
-            val lastWord = line.words?.maxOfOrNull { it.startMs + it.durMs.coerceAtLeast(1L) }
-            return lastWord?.coerceAtLeast(line.timeMs + 1L) ?: nextLineMs.coerceAtLeast(line.timeMs + 1L)
+        /** 有几个字（不算空白）；代理对（emoji 等）算一个，走法和 [drawLine] 逐字画时一样 */
+        fun letters(s: String): Int {
+            var n = 0
+            var i = 0
+            while (i < s.length) {
+                if (!s[i].isWhitespace()) n++
+                i += if (Character.isHighSurrogate(s[i]) && i + 1 < s.length) 2 else 1
+            }
+            return n
         }
 
         /** 这一句唱到第几个字（不算空白，小数部分是正在唱的那个字唱了多少）；没有逐字时间就按整句时长均分 */
         fun sungCharacters(line: LyricLine, positionMs: Long, nextLineMs: Long): Float {
-            val length = line.text.count { !it.isWhitespace() }
+            val length = letters(line.text)
             if (length == 0 || positionMs < line.timeMs) return 0f
             val timed = line.words.orEmpty()
             if (timed.isEmpty()) {
                 // 没有下一句的时间：一开始就整句点亮
                 if (nextLineMs == Long.MAX_VALUE) return length.toFloat()
-                return length * ((positionMs - line.timeMs).toFloat() / (ktvEndMs(line, nextLineMs) - line.timeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                return length * ((positionMs - line.timeMs).toFloat() / (nextLineMs - line.timeMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
             }
             var sung = 0f
             for (word in timed) {
-                val count = word.text.count { !it.isWhitespace() }
+                val count = letters(word.text)
                 val progress = ((positionMs - word.startMs).toFloat() / word.durMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
                 sung += count * progress
                 if (progress < 1f) break
