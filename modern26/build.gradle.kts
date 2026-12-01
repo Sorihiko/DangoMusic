@@ -111,7 +111,7 @@ subprojects {
     val shadowJar = tasks.named<ShadowJar>("shadowJar") {
         configurations.set(listOf(shade))
         archiveVersion.set("$modVersion+$mcVersion")
-        archiveClassifier.set(loader)               // DangoMusic-1.3.1+26.2-fabric.jar
+        archiveClassifier.set(loader)               // DangoMusic-<version>+26.2-fabric.jar
         relocate("kotlin", "me.sorihiko.dango.shadow.kotlin")
         relocate("org.intellij.lang.annotations", "me.sorihiko.dango.shadow.annotations.intellij")
         relocate("org.jetbrains.annotations", "me.sorihiko.dango.shadow.annotations.jetbrains")

@@ -21,7 +21,7 @@ import kotlin.math.min
  * 后台下载 + 裁成正方形，渲染线程上传成纹理。
  *
  * - 纹理大约保留 [MAX] 张，超出时删最久没画过的；但最近几帧还在画的不删
- *   （排行榜 + 大歌单一屏的封面可能比 [MAX] 多，以前会一边删一边重新下载，来回折腾）。
+ *   （排行榜 + 大歌单一屏的封面可能比 [MAX] 多）。
  * - 下载好的图片另外在内存里多留一些（[MAX_SOURCES] 张）：纹理删了以后再滚回来，直接重新上传，不用再下载。
  * - 大尺寸显示的地方（封面墙中间几张、歌单头图、封面网格）另有一份 [LARGE]×[LARGE] 的高清圆角版，
  *   单独限量（[MAX_LARGE] 张纹理、[MAX_LARGE_SOURCES] 张原图），没下好之前先用 128 的小图。
@@ -55,7 +55,7 @@ object CoverCache {
     ) { r -> Thread(r, "Dango-CoverCache").apply { isDaemon = true } }
 
     private val requested = ConcurrentHashMap.newKeySet<String>()
-    /** 下载失败的时间：过一会儿再重试（以前失败一次就再也不试了，封面会一直空着） */
+    /** 下载失败的时间：过一会儿再重试 */
     private val failedAt = ConcurrentHashMap<String, Long>()
     private const val RETRY_MS = 8000L
     private val failLogs = AtomicInteger()
@@ -277,7 +277,7 @@ object CoverCache {
     private val qqSize = Regex("R\\d{2,4}x\\d{2,4}M")
     private val neteaseParam = Regex("param=\\d{2,4}y\\d{2,4}")
 
-    /** 按平台的规则要 [px] 像素的图：网易云加 param，QQ 换 R300x300；认不出的原样用 */
+    /** 按平台的规则要 [px] 像素的图：网易云加 param，QQ 按尺寸换成 R300x300M / R500x500M；认不出的原样用 */
     internal fun sizedUrl(url: String, px: Int): String {
         val host = try { java.net.URI(url).host.orEmpty() } catch (_: Exception) { return url }
         return when {
@@ -317,7 +317,6 @@ object CoverCache {
         }
         return out
     }
-    fun playlist(p: NeteasePlaylist) = get("p:${p.id}", p.coverUrl)
     fun playlistRounded(p: NeteasePlaylist, ratio: Float = ROUND) = rounded("p:${p.id}", p.coverUrl, ratio)
 
     private fun square(src: BufferedImage, size: Int): BufferedImage {

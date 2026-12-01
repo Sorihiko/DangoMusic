@@ -137,15 +137,6 @@ class GlassBackdrop {
 
     private fun fullscreenQuad() = PostFx.quad()
 
-    fun delete() {
-        if (captureTexture != -1) Gl.deleteTexture(captureTexture)
-        captureTexture = -1
-        listOf(half, softA, softB, frostA, frostB).forEach { it.delete() }
-        width = 0
-        height = 0
-        ready = false
-    }
-
     companion object {
         /**
          * 画在图层上时，背景该从哪张画面截（1.21.11：主画面）。

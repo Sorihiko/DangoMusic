@@ -35,7 +35,6 @@ import kotlin.math.sin
  * 灵动岛（iOS 风格的胶囊）：
  *  - 平时：用户名 · FPS · 延迟 · 时间；内置播放器在放歌时显示 封面 + 歌名 + 跳动的音浪
  *  - 切歌 / 暂停 / 继续：展开成大卡片（封面、歌名、歌手、进度条）
- *  - 开关模块、攻击玩家：短暂显示对应信息
  *  - 有新版本时在游戏里提醒一次（每个版本只提醒一次）
  * 尺寸用弹簧动画过渡，内容淡入淡出；背景可选液态玻璃或纯黑。
  */
@@ -73,7 +72,6 @@ class DynamicIslandModule : Module() {
     private var vw = 0f
     private var vh = 0f
     private var lastNanos = 0L
-    private var enabledAt = 0L
 
     private var lastTrackId = ""
     private var lastState: MusicPlayer.State? = null
@@ -85,7 +83,6 @@ class DynamicIslandModule : Module() {
     private val mt = MixedText()
 
     override fun onEnable() {
-        enabledAt = System.currentTimeMillis()
         w = 0f; h = 0f; vw = 0f; vh = 0f
         shown = Kind.IDLE
         temp = null
@@ -225,13 +222,13 @@ class DynamicIslandModule : Module() {
 
         val platform = DangoClient.platform
         val ctx = context ?: DangoClient.gfx.newCanvas().also { context = it }
-        ctx.begin(glass.get(), 0, 0)
+        ctx.begin(glass.get())
         try {
             val uiScale = min(platform.windowWidth / 1280f, platform.windowHeight / 800f).coerceAtLeast(0.5f)
             val k = uiScale * scale.value
             val lw = platform.windowWidth / k
             val sf = platform.guiScale
-            val top = 18f * sf / k                       // 和原来一样，留出 Boss 血条的位置
+            val top = 18f * sf / k                       // 留出 Boss 血条的位置
             val pill = LayoutBounds((lw - w) / 2f, top, w, h)
             val r = min(h / 2f, 22f)
 
@@ -343,7 +340,7 @@ class DynamicIslandModule : Module() {
         else ctx.drawShape(b, ShapeStyle(Theme.TRACK, b.width * 0.2f))
     }
 
-    /** 跳动的音浪：3 根小柱子，底部对齐 yBottom */
+    /** 跳动的音浪：4 根小柱子，底部对齐 yBottom */
     private fun bars(ctx: GuiCanvas, x: Float, yBottom: Float, playing: Boolean, maxH: Float) {
         val time = System.nanoTime() / 1e9
         for (i in 0 until 4) {
@@ -357,7 +354,7 @@ class DynamicIslandModule : Module() {
         }
     }
 
-    // ---------------------------------------------------------------- 文字（拉丁用菜单字体，中文用 MC 字体），y 是文字顶部
+    // ---------------------------------------------------------------- 文字（拉丁用菜单字体，中文用平滑字体），y 是文字顶部
 
     private fun text(ctx: GuiCanvas, s: String, x: Float, y: Float, size: Float, color: Color, font: String = Theme.FONT_REGULAR) =
         mt.text(ctx, s, x, y, size, color, font)

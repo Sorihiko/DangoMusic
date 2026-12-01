@@ -14,7 +14,7 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/** 网易云红（和菜单里 Music 分类同色） */
+/** 网易云红：播放器界面的强调色 */
 internal val RED = Color.fromHex("#FF375F")
 
 /** 一块可点击区域和点下去要做的事 */
@@ -102,7 +102,7 @@ internal class Ui {
     /** 内容区底部被播放栏盖住的高度：能滚动的页面多留这么多，最后一项才能滚到播放栏上面 */
     var bottomInset = 0f
 
-    /** 浮在最上面的小面板（变速变调）：画它下面的东西时，鼠标在这里也不算悬停 */
+    /** 播放栏上弹出的小面板（变速变调 / 均衡器 / 加到歌单 / 音质）：画它下面的东西时，鼠标在这里也不算悬停 */
     var popup: LayoutBounds? = null
 
     fun hover(b: LayoutBounds) = b.contains(mx, my) && occluder?.contains(mx, my) != true && popup?.contains(mx, my) != true
@@ -181,26 +181,26 @@ internal class Ui {
     private val switchAnim = HashMap<Any, Spring>()
 
     /**
-     * iOS 风格开关。给了 [key]（比如这个开关对应的设置值）就带动画：圆钮用弹簧滑过去，稍微冲过一点再回来，
+     * iOS 风格开关，动画按 [key]（比如这个开关对应的设置值）记：圆钮用弹簧滑过去，稍微冲过一点再回来，
      * 滑动时沿运动方向拉长一点（液体感），底色在灰和红之间渐变。
      */
-    fun toggleSwitch(b: LayoutBounds, on: Boolean, clip: LayoutBounds, key: Any? = null, action: () -> Unit) {
+    fun toggleSwitch(b: LayoutBounds, on: Boolean, clip: LayoutBounds, key: Any, action: () -> Unit) {
         val target = if (on) 1f else 0f
-        val anim = key?.let { switchAnim.getOrPut(it) { Spring(380f, 24f, target) } }
-        val p = anim?.tick(target) ?: target
+        val anim = switchAnim.getOrPut(key) { Spring(380f, 24f, target) }
+        val p = anim.tick(target)
         val pc = p.coerceIn(0f, 1f)
         val off = Color(1f, 1f, 1f, if (hover(b)) 0.24f else 0.16f)
         val fill = Color(off.r + (RED.r - off.r) * pc, off.g + (RED.g - off.g) * pc, off.b + (RED.b - off.b) * pc, off.a + (RED.a - off.a) * pc)
         ctx.drawShape(b, ShapeStyle(fill, b.height / 2f))
         val k = b.height - 4f
-        val stretch = min(6f, abs(anim?.v ?: 0f) * 0.9f)
+        val stretch = min(6f, abs(anim.v) * 0.9f)
         val travel = b.width - 4f - k
-        val kx = b.x + 2f + travel * p.coerceIn(-0.08f, 1.08f) - (if ((anim?.v ?: 0f) > 0f) stretch else 0f)
+        val kx = b.x + 2f + travel * p.coerceIn(-0.08f, 1.08f) - (if (anim.v > 0f) stretch else 0f)
         ctx.drawShape(LayoutBounds(kx, b.y + 2f, k + stretch, k), ShapeStyle(Color(1f, 1f, 1f, 1f), k / 2f))
         hits += b.expand(4f, 4f).intersect(clip) to action
     }
 
-    // ---------------------------------------------------------------- 动画（照主菜单）
+    // ---------------------------------------------------------------- 动画
     //   右侧内容：标题从右边 12px 滑入淡入（320ms），条目从下面 18px 升起淡入（380ms，每个晚 35ms）
 
     fun easeOut(t: Float): Float {

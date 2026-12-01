@@ -16,7 +16,6 @@ import java.nio.file.Path
 class DangoMusic private constructor(val platform: Platform) {
     companion object {
         const val MOD_ID = "dangomusic"
-        const val NAME = "Dango Music"
 
         lateinit var instance: DangoMusic
             private set

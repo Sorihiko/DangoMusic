@@ -42,7 +42,7 @@ configure<ForgeExtension> {
 }
 
 // 要打进 jar 的依赖：共用代码（common/core、common/ui，见 settings.gradle.kts 里的 includeBuild）
-// 以及它们用到的 Kotlin 运行库、MP3 解码、二维码
+// 以及它们用到的 Kotlin 运行库、MP3 / Ogg Vorbis 解码、二维码
 val shade by configurations.creating {
     isCanBeResolved = true
     isCanBeConsumed = false
@@ -82,7 +82,7 @@ val shadowJar = tasks.named<ShadowJar>("shadowJar") {
     configurations = listOf(shade)
     archiveBaseName.set("DangoMusic")
     archiveClassifier.set("")
-    archiveVersion.set("$modVersion+1.8.9")     // DangoMusic-1.1.0+1.8.9.jar
+    archiveVersion.set("$modVersion+1.8.9")     // DangoMusic-<version>+1.8.9.jar
     // 依赖全部改包名，避免和其它 mod / Lunar 自带的同名库冲突
     relocate("kotlin", "me.sorihiko.dango.shadow.kotlin")
     relocate("org.intellij.lang.annotations", "me.sorihiko.dango.shadow.annotations.intellij")

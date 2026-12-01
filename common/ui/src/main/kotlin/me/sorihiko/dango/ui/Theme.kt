@@ -8,10 +8,6 @@ import me.sorihiko.dango.utils.Color
  * 所有尺寸都是"逻辑像素"，整个菜单会按屏幕大小统一缩放。
  */
 object Theme {
-    // ---- 布局 ----
-    const val MENU_WIDTH = 880f
-    const val MENU_HEIGHT = 560f
-
     // ---- 字体 ----
     const val FONT_REGULAR = "Inter-Regular-cut.ttf"
     const val FONT_MEDIUM = "Inter-Medium-cut.ttf"
@@ -33,7 +29,6 @@ object Theme {
 
     val CARD = Color(1f, 1f, 1f, 0.055f)
     val CARD_HOVER = Color(1f, 1f, 1f, 0.085f)
-    val HAIRLINE = Color(1f, 1f, 1f, 0.08f)
     val SEPARATOR = Color(1f, 1f, 1f, 0.07f)
 
     val ICON_DISABLED = Color(0.38f, 0.38f, 0.42f, 1f)
@@ -98,26 +93,5 @@ object Theme {
             centerY + size * CAP_HEIGHT / 2f,
             FontStyle(fontPath, color, size)
         )
-    }
-
-    /** 细 chevron（">"），angle 为顺时针旋转角度 */
-    fun drawChevron(context: RenderContext, cx: Float, cy: Float, size: Float, angle: Float, color: Color) {
-        val thickness = size * 0.22f
-        val length = size * 0.62f
-        context.pushTranslate(cx, cy, 0f)
-        context.pushRotate(angle, 0f, 0f, 1f)
-        // 尖端在原点、两臂向左展开；右移让图形视觉居中
-        context.pushTranslate(length * 0.35f, 0f, 0f)
-        for (dir in intArrayOf(-1, 1)) {
-            context.pushRotate(45f * dir, 0f, 0f, 1f)
-            context.drawShape(
-                LayoutBounds(-length + thickness / 2f, -thickness / 2f, length, thickness),
-                ShapeStyle(color, thickness / 2f)
-            )
-            context.popTransform()
-        }
-        context.popTransform()
-        context.popTransform()
-        context.popTransform()
     }
 }

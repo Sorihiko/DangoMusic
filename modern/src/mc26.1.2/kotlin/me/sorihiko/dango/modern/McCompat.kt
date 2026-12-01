@@ -79,7 +79,7 @@ internal object GlCache {
  * 26.x 和 1.21.11 比又变了几处：
  * - 画东西分成"先收集、再统一画"两步，原版不再提供"马上画一段字"的方法，像素字改成我们自己画（字形贴图还是原版的）；
  * - 深度范围改成 0 到 1（以前是 -1 到 1），我们自己的正交投影要跟着换；
- * - 显卡接口可以选 Vulkan，选了 Vulkan 时我们没法用 OpenGL 画，只放音乐、提示一下。
+ * - 显卡接口可以选 Vulkan：选了 Vulkan 时自己开一个看不见的 OpenGL 环境来画，画完读回来交给原版；这个环境也开不出来时才只放音乐、提示一下。
  */
 internal object McCompat {
     /** 游戏（包括其他模组）已经加载完 */
@@ -120,11 +120,11 @@ internal object McCompat {
         ModernTexture({ (mc.textureManager.getTexture(id).getTexture() as GlTexture).glId() }, {})
     }
 
-    fun renderMenuBackdrop(parent: Screen?, advance: Boolean = true): Boolean {
+    fun renderMenuBackdrop(parent: Screen?): Boolean {
         if (mc.level != null) return false
         if (offscreenGl) {
             // 原版的全景在 Vulkan 那边：我们用同样的图自己画一份
-            VulkanBridge.drawMenuBackdrop(advance)
+            VulkanBridge.drawMenuBackdrop()
             return true
         }
         val state = GlState()
@@ -135,7 +135,7 @@ internal object McCompat {
             Gl.viewport(0, 0, mc.window.width, mc.window.height)
             Gl.scissor(false)
             Gl.colorMask(true, true, true, true)
-            val spin = MenuPanoramaRotation.advance(mc.gameRenderer.getPanorama(), (if (advance) mc.deltaTracker.realtimeDeltaTicks else 0f), mc.options.panoramaSpeed().get())
+            val spin = MenuPanoramaRotation.advance(mc.gameRenderer.getPanorama(), mc.deltaTracker.realtimeDeltaTicks, mc.options.panoramaSpeed().get())
             menuCube.render(10f, spin)
             MenuPanoramaOverlay.draw(menuOverlay, mc.window.width, mc.window.height)
         } finally {
@@ -190,7 +190,7 @@ internal object McCompat {
 
     private var glChecked: Boolean? = null
 
-    /** 能不能用 OpenGL 画（视频设置里选了 Vulkan 时不能） */
+    /** 能不能用 OpenGL 画（选了 Vulkan 时试着自己开一个看不见的 OpenGL 环境，开不出来才不能） */
     val glAvailable: Boolean
         get() {
             glChecked?.let { return it }
@@ -222,13 +222,6 @@ internal object McCompat {
         return Component.literal(message.substring(0, at)).append(link).append(message.substring(at + copyText.length))
     }
 
-    /** 玩家进入世界后显示本地提示，不发送服务器聊天。 */
-    fun showChatMessage(message: String, copyText: String, copyHint: String): Boolean {
-        val player = mc.player ?: return false
-        player.sendSystemMessage(copyableChatMessage(message, copyText, copyHint))
-        return true
-    }
-
     /**
      * 不能用 OpenGL 时在聊天栏提示：进游戏时提示一次；[again] = true（按了打开播放器的键）时再提示，
      * 不然按 M 没反应，玩家不知道为什么（两秒内只提示一次，免得连按刷屏）
@@ -250,7 +243,7 @@ internal object McCompat {
 
     // ------------------------------------------------------------ 投影矩阵
 
-    /** 世界的投影矩阵：每帧世界画完时从显存里读出来（含视角摇晃，和原版画世界用的完全一样） */
+    /** 世界的投影矩阵：每帧世界画完时取一次，优先用 mixin 抄下来的那份，没抄到才从显存读（含视角摇晃，和原版画世界用的完全一样） */
     private val worldProjection = Matrix4f()
 
     /** 我们自己换上的正交投影（画屏幕上的东西用），可以嵌套 */
@@ -489,10 +482,6 @@ internal object McCompat {
     private val savedPose = Matrix4f()
     private val savedColor = FloatArray(4)
 
-    /**
-     * 用原版字体画一段像素字（[pose] 是模型矩阵），画在当前绑定的帧缓冲上。
-     * 字形和位置都照原版算（Font.prepareText），只是最后用我们自己的着色器画出来。
-     */
     /** 这些版本每个字本来就经过自己的合批画，不用再攒 */
     val batchesText: Boolean get() = false
 
@@ -501,6 +490,10 @@ internal object McCompat {
         for (t in items) drawText(t.text, t.x, t.y, t.argb, t.pose)
     }
 
+    /**
+     * 用原版字体画一段像素字（[pose] 是模型矩阵），画在当前绑定的帧缓冲上。
+     * 字形和位置都照原版算（Font.prepareText），只是最后用我们自己的着色器画出来。
+     */
     fun drawText(text: String, x: Float, y: Float, argb: Int, pose: Matrix4f) {
         if (offscreenGl) {
             // 原版的字形贴图在 Vulkan 那边，读不到：用同样的点阵图自己画，每个字的宽度问原版
@@ -810,9 +803,9 @@ internal object VulkanBridge {
     }
 
     /** 我们的播放器在主菜单打开时：先在 [scene] 上画全景，再整张拷到当前要画的地方当背景 */
-    fun drawMenuBackdrop(advance: Boolean) {
+    fun drawMenuBackdrop() {
         val target = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-        drawPanoramaScene(advance)
+        drawPanoramaScene(true)
         if (scene.framebuffer == 0) return
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.framebuffer)
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, target)

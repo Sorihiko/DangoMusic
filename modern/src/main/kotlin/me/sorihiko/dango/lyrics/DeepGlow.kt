@@ -100,9 +100,6 @@ void main() {
         }
     }
 
-    /** 半精度浮点贴图光晕更细腻（没有色带）；显卡不支持就退回 8 位 */
-    private val floatFormat = true   // OpenGL 3.0 起一定支持
-
     private fun release() {
         if (maskTex != 0) Gl.deleteTexture(maskTex)
         if (maskFbo != 0) GL30.glDeleteFramebuffers(maskFbo)
@@ -130,7 +127,7 @@ void main() {
             lh = max(1, lh / 2)
             levelW[i] = lw
             levelH[i] = lh
-            levelTex[i] = PostFx.newTexture(lw, lh, floatFormat)
+            levelTex[i] = PostFx.newTexture(lw, lh, true)
             levelFbo[i] = PostFx.newFbo(levelTex[i])
         }
     }

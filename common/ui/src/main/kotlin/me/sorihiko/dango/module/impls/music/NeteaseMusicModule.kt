@@ -7,7 +7,6 @@ import me.sorihiko.dango.events.HudRenderEvent
 import me.sorihiko.dango.events.WorldRenderEndEvent
 import me.sorihiko.dango.DangoClient
 import me.sorihiko.dango.i18n.I18n
-import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.module.Category
 import me.sorihiko.dango.module.Module
 import me.sorihiko.dango.module.ModuleMeta
@@ -29,9 +28,8 @@ import me.sorihiko.dango.platform.PlayerKeyBinding
 import me.sorihiko.dango.update.UpdateChecker
 
 /**
- * 内置网易云播放器。按 Open key（默认 M）打开播放器界面，播放自己的网易云歌单。
- * 登录：把网易云网页版的 MUSIC_U Cookie 填进 config/dangomusic/netease_cookie.txt
- * 开着 Lyrics 模块时，会优先用这里的播放进度、歌曲 ID 和封面。
+ * 内置音乐播放器（网易云 / QQ / 酷狗）。按 Open key（默认 M）打开播放器界面，播放自己的歌单。
+ * 网易云登录：把网易云网页版的 MUSIC_U Cookie 填进 config/dangomusic/netease_cookie.txt
  */
 @ModuleMeta(Category.MUSIC, "NeteaseMusic")
 class NeteaseMusicModule : Module() {
@@ -191,16 +189,6 @@ class NeteaseMusicModule : Module() {
     private fun changeVolume(d: Float) {
         volume.setValue((volume.value + d).coerceIn(0f, 1f))
         MusicPlayer.volume = volume.value
-    }
-
-    fun toggleShuffle() {
-        shuffle.toggle()
-        MusicPlayer.shuffle = shuffle.get()
-    }
-
-    fun toggleRepeatOne() {
-        repeatOne.toggle()
-        MusicPlayer.repeatOne = repeatOne.get()
     }
 
     /** 播放栏左边的播放模式按钮：顺序 → 单曲循环 → 随机 → 顺序（和网易云一样）。返回切到的模式名（界面提示用） */

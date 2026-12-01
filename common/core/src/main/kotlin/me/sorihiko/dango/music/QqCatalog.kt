@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 
-/** Read-only QQ Music library. UI IDs keep charts, playlists and private liked lists separate. */
+/** QQ Music library; the only write is adding a song to the user's own playlist. UI IDs keep charts, playlists and private liked lists separate. */
 internal class QqCatalog(private val call: (String, String, JsonObject, NativeAccount?) -> JsonObject,
     private val profileId: (NativeAccount) -> String) {
     /** [write] = 自建歌单的 dirId（1..199），往里加歌用；不能写的是 0 */

@@ -26,22 +26,21 @@ object JitWorkaround {
       { match: ["*.*"], c2: { inline: ["-me/sorihiko/dango/*.*"] } }
     ]"""
 
-    /** 装上了返回 true；Java 25 以下不需要，也返回 true */
-    fun install(): Boolean {
+    /** Java 25 及以上才装；装不上时在日志里提醒 */
+    fun install() {
         val java = try { Runtime.version().feature() } catch (_: Throwable) { 0 }
-        if (java < 25) return true
+        if (java < 25) return
         val dirs = candidateDirs()
         for (dir in dirs) {
             if (tryInstall(dir)) {
                 DangoLogger.info("Dango Music: JIT workaround installed (Java {})", java)
-                return true
+                return
             }
         }
         DangoLogger.warn(
             "Dango Music: cannot install the Java {} JIT workaround (tried {} folders); the game may crash in a \"C2 CompilerThread\". " +
                 "Using Java 21 where the Minecraft version allows it avoids the crash.", java, dirs.size,
         )
-        return false
     }
 
     /** 可以写规则文件的目录：临时目录、游戏目录、公共目录…… 只留路径全是英文字符的 */

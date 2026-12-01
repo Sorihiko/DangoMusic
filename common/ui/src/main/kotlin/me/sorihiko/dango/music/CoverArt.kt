@@ -157,7 +157,7 @@ class CoverArt {
 
     // ---------------------------------------------------------------- 工具
 
-    /** 居中裁成正方形（YouTube 缩略图是 16:9 的），再平滑缩到 128×128 */
+    /** 居中裁成正方形（封面不一定是正方形），再平滑缩到 128×128 */
     private fun squareResize(src: BufferedImage): BufferedImage {
         val side = min(src.width, src.height)
         val x = (src.width - side) / 2

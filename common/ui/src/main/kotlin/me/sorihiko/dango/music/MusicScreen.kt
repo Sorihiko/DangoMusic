@@ -28,16 +28,16 @@ import me.sorihiko.dango.utils.Color
 import kotlin.math.min
 
 /**
- * 内置网易云播放器界面（液态玻璃风格，排版参考 MuoniumPlayer）。
+ * 内置音乐播放器界面（网易云 / QQ / 酷狗；液态玻璃风格，排版参考 MuoniumPlayer）。
  * 这个类只是"外壳"：打开 / 关闭、每帧的准备工作、页面切换、把鼠标键盘分发给各部分。
  * 它不依赖任何 Minecraft 版本：各版本的平台层用一个很薄的游戏界面类把事件转发进来
  * （[opened] / [render] / [mouseClicked] / [keyTyped] …），鼠标和窗口大小从 [DangoClient.platform] 读。
  * 具体的东西在 musicui 包里：
  *   [Sidebar] 左侧栏 · [PlayerBar] 底部播放栏 · [LoginDialog] 扫码登录
  *   [GridPage] 主页 / 排行榜歌单墙 · [TracksPage] 歌单 / 搜索 / 队列 · [PartyPage] 一起听 · [SettingsPage] 设置
- *   [Library] 从网易云读来的数据 · [ScreenState] 关掉再打开还保留的界面状态 · [Ui] 绘制工具
+ *   [Library] 从当前音源读来的数据 · [ScreenState] 关掉再打开还保留的界面状态 · [Ui] 绘制工具
  *
- * 菜单字体（Inter）只有拉丁字符，所以中文（歌名、歌手、提示）和图标符号用 Minecraft 自带字体画。
+ * 菜单字体（Inter）只有拉丁字符，所以中文（歌名、歌手、提示）和图标符号用平滑字体画。
  */
 class MusicScreen(
     private val module: NeteaseMusicModule,
@@ -66,7 +66,7 @@ class MusicScreen(
     private var closed = false
     private var openKeyHeld = false
     private var lastNanos = 0L
-    /** 换页（含换歌单 / 设置换标签 / 新搜索 / 列表↔封面墙）就重新播入场动画 */
+    /** 换页（含换歌单 / 新搜索 / 换歌手）就重新播入场动画；设置换标签、列表↔封面墙不算 */
     private var pageKey = ""
 
     /** 界面打开时调用 */
@@ -259,7 +259,7 @@ class MusicScreen(
         // 没有世界时原版不会在播放器下面重画背景。先覆盖上一帧，
         // 否则玻璃会反复采样自身，饱和度不断累积，最终变成亮粉色。
         if (platform.player == null && !menuBackdropReady) {
-            ctx.begin(false, ui.mx, ui.my)
+            ctx.begin(false)
             try {
                 ctx.drawShape(
                     LayoutBounds(0f, 0f, platform.windowWidth.toFloat(), platform.windowHeight.toFloat()),
@@ -269,7 +269,7 @@ class MusicScreen(
                 ctx.end()
             }
         }
-        ctx.begin(true, ui.mx, ui.my)
+        ctx.begin(true)
         try {
             val now = System.nanoTime()
             ui.frameDt = if (lastNanos == 0L) 16f else ((now - lastNanos) / 1e6f).coerceAtMost(50f)
@@ -493,8 +493,7 @@ class MusicScreen(
         artistPage.area = LayoutBounds()
 
         val s = ScreenState
-        // 设置页的标签切换有自己的过渡动画，不算换页（否则整页会从透明重新淡入，看起来闪一下）
-        // 列表 / 封面墙切换有自己的过渡动画，不算换页（否则整页会从透明重新淡入，看起来闪一下）
+        // 设置页的标签切换、列表 / 封面墙切换有自己的过渡动画，不算换页（否则整页会从透明重新淡入，看起来闪一下）
         val key = "${s.page}|${s.opened?.id}|${s.lastQuery}|${s.artist?.source}|${s.artist?.id}|${s.artist?.name}"
         if (key != pageKey) {
             pageKey = key

@@ -19,21 +19,12 @@ import net.minecraftforge.fml.common.gameevent.TickEvent as ForgeTickEvent
 
 /**
  * 把 Forge 的事件转成 mod 自己的事件：
- *   ClientTickEvent(START) → TickEvent（对应原来注入在 Minecraft.runTick 开头）
- *   RenderWorldLastEvent   → WorldRenderEndEvent（对应原来注入在 renderWorldPass 末尾、画手之前）
+ *   ClientTickEvent(START) → TickEvent（之前先确保 GL 资源已经初始化）
+ *   RenderWorldLastEvent   → WorldRenderEndEvent
  *   画南瓜头遮罩之前（暗角刚画完）→ HudRenderEvent（Song card、灵动岛、Now playing，暗角压不到它们）
+ * 另外直接在这里处理的：主菜单画完后画 Now playing、放歌时拦掉原版背景音乐、生物跟着节奏跳。
  */
 class ForgeBridge {
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    fun onChatMouse(e: net.minecraftforge.client.event.GuiScreenEvent.MouseInputEvent.Pre) {
-        if (e.gui !is net.minecraft.client.gui.GuiChat || org.lwjgl.input.Mouse.getEventButton() != 0 || !org.lwjgl.input.Mouse.getEventButtonState()) return
-        val chat = net.minecraft.client.Minecraft.getMinecraft().ingameGUI.chatGUI
-        val component = chat.getChatComponent(org.lwjgl.input.Mouse.getX(), org.lwjgl.input.Mouse.getY()) ?: return
-        val value = me.sorihiko.dango.legacy.LegacyChatCopy.copyValue(component.chatStyle.chatClickEvent) ?: return
-        net.minecraft.client.gui.GuiScreen.setClipboardString(value)
-        e.isCanceled = true
-    }
 
     @SubscribeEvent
     fun onMenuDraw(e: net.minecraftforge.client.event.GuiScreenEvent.DrawScreenEvent.Post) {
@@ -61,7 +52,7 @@ class ForgeBridge {
 
     @SubscribeEvent
     fun onRenderWorldLast(e: RenderWorldLastEvent) {
-        DangoMusic.callEvent(WorldRenderEndEvent(e.partialTicks))
+        DangoMusic.callEvent(WorldRenderEndEvent)
     }
 
     @SubscribeEvent

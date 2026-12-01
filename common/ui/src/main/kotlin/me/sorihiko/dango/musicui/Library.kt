@@ -188,7 +188,7 @@ internal object Library {
                     if (request.api.source == MusicSource.NETEASE) error = NeteaseApi.lastSearchError
                 }
             } catch (e: Exception) {
-                // 记下真正的原因（以前直接吞掉，日志里什么都看不到）
+                // 把失败原因记到日志里
                 me.sorihiko.dango.DangoLogger.warn("{} search failed: {}", request.api.source.key, e.toString())
                 error = publicError(e)
                 emptyList()
@@ -231,8 +231,7 @@ internal object Library {
         statusState = Status(message, System.nanoTime() + durationMs.coerceIn(0L, 60_000L) * 1_000_000L)
     }
 
-    // 网易云红心：列表在后台拉，点了在后台改
-    @Volatile private var likedCheckedAt = 0L
+    // 红心：按歌在后台查，点了在后台改
     @Volatile var liking = false
         private set
 

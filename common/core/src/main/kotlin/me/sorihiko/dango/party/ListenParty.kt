@@ -38,7 +38,7 @@ object ListenParty {
 
     enum class Role { NONE, HOST, MEMBER }
 
-    class Member(val uid: String, val name: String, val lastSeen: Long, val failedTrack: String = "")
+    class Member(val uid: String, val name: String, val failedTrack: String = "")
 
     private class RemoteState(
         val track: NeteaseTrack,
@@ -461,7 +461,7 @@ object ListenParty {
         members = (room.get("members") as? JsonObject)?.entrySet()?.mapNotNull { (uid, v) ->
             val o = v as? JsonObject ?: return@mapNotNull null
             val seen = o.get("lastSeen")?.let { if (it.isJsonPrimitive) it.asLong else 0L } ?: 0L
-            if (now - seen > MEMBER_TIMEOUT_MS) null else Member(uid, o.get("name")?.asString ?: "?", seen, o.get("failedTrack")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty())
+            if (now - seen > MEMBER_TIMEOUT_MS) null else Member(uid, o.get("name")?.asString ?: "?", o.get("failedTrack")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty())
         }?.sortedBy { if (it.uid == hostUid) 0 else 1 } ?: emptyList()
 
         val st = room.get("state") as? JsonObject

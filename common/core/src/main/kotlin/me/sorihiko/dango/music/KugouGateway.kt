@@ -7,7 +7,7 @@ import java.net.CookieManager
 import java.security.MessageDigest
 import java.util.UUID
 
-/** Signed read-only catalog requests. Playback continues to use the existing web session. */
+/** Signed gateway requests: catalog reads, playlist edits and cloud-drive playback URLs. Concept (Lite) accounts go through [KugouLite]. */
 internal object KugouGateway {
     private const val SALT = "OIlwieks28dk2k092lksi2UIkp"
     private val guestDevice = UUID.randomUUID().toString().replace("-", "")

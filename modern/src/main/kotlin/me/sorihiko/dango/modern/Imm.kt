@@ -89,7 +89,7 @@ object Imm {
 
     fun end() {
         flush()
-        draw(false)
+        draw()
     }
 
     /** 一共交了几次要画的东西（26.x 的透明图层据此判断这一帧有没有画东西，没画就不交给原版 / 不用读回） */
@@ -191,7 +191,7 @@ object Imm {
         GL20.glUseProgram(prevProgram)
     }
 
-    private fun draw(fixed: Boolean) {
+    private fun draw() {
         if (count == 0) return
         VanillaTextBatch.flush()
         draws++
@@ -200,11 +200,8 @@ object Imm {
             vao = GL30.glGenVertexArrays()
             vbo = GL15.glGenBuffers()
         }
-        val prevProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
         val prevVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING)
         val prevBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING)
-
-        if (fixed) Fixed.use(textured)
 
         GL30.glBindVertexArray(vao)
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, vbo)
@@ -219,10 +216,9 @@ object Imm {
         McCompat.beforeDraw()
         GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, count)
 
-        // 原样换回去：Minecraft 记着它自己绑的是哪个 VAO / 着色器
+        // 原样换回去：Minecraft 记着它自己绑的是哪个 VAO
         GL30.glBindVertexArray(prevVao)
         GL15.glBindBuffer(GL15.GL_ARRAY_BUFFER, prevBuffer)
-        if (fixed) GL20.glUseProgram(prevProgram)
         count = 0
     }
 }
@@ -260,40 +256,6 @@ object Fixed {
 
     // ---------------------------------------------------------------- 着色器
 
-    private const val VERT = """
-#version 150
-in vec2 a_Pos;
-in vec2 a_UV;
-uniform mat4 u_MVP;
-out vec2 uv;
-void main() {
-    gl_Position = u_MVP * vec4(a_Pos, 0.0, 1.0);
-    uv = a_UV;
-}
-"""
-
-    private const val FRAG = """
-#version 150
-uniform sampler2D u_Texture;
-uniform vec4 u_Color;
-uniform int u_Textured;
-in vec2 uv;
-out vec4 fragColor;
-void main() {
-    vec4 c = u_Color;
-    if (u_Textured != 0) c *= texture(u_Texture, uv);
-    fragColor = c;
-}
-"""
-
-    private var program = 0
-    private var locMvp = 0
-    private var locColor = 0
-    private var locTextured = 0
-    private var locTexture = 0
-    private val matBuf = BufferUtils.createFloatBuffer(16)
-    private val mvp = Matrix4f()
-
     private fun compile(type: Int, src: String): Int {
         val id = GL20.glCreateShader(type)
         GL20.glShaderSource(id, src)
@@ -302,28 +264,6 @@ void main() {
             error("Fixed shader compile failed: " + GL20.glGetShaderInfoLog(id, 4096))
         }
         return id
-    }
-
-    private fun ensure() {
-        if (program != 0) return
-        val vs = compile(GL20.GL_VERTEX_SHADER, VERT)
-        val fs = compile(GL20.GL_FRAGMENT_SHADER, FRAG)
-        val p = GL20.glCreateProgram()
-        GL20.glAttachShader(p, vs)
-        GL20.glAttachShader(p, fs)
-        GL20.glBindAttribLocation(p, Imm.ATTR_POS, "a_Pos")
-        GL20.glBindAttribLocation(p, Imm.ATTR_UV, "a_UV")
-        GL20.glLinkProgram(p)
-        GL20.glDeleteShader(vs)
-        GL20.glDeleteShader(fs)
-        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            error("Fixed shader link failed: " + GL20.glGetProgramInfoLog(p, 4096))
-        }
-        program = p
-        locMvp = GL20.glGetUniformLocation(p, "u_MVP")
-        locColor = GL20.glGetUniformLocation(p, "u_Color")
-        locTextured = GL20.glGetUniformLocation(p, "u_Textured")
-        locTexture = GL20.glGetUniformLocation(p, "u_Texture")
     }
 
     // 合批用：点已经算好在屏幕上、自带颜色
@@ -383,18 +323,5 @@ void main() {
         GL20.glUseProgram(batchProgram)
         GL20.glUniform1i(batchLocTextured, if (textured) 1 else 0)
         GL20.glUniform1i(batchLocTexture, 0)
-    }
-
-    /** 绑定固定管线着色器，设好矩阵和颜色（贴图用当前 0 号单元上绑的那张） */
-    fun use(textured: Boolean) {
-        ensure()
-        GL20.glUseProgram(program)
-        mvp.set(McCompat.projection()).mul(McCompat.modelView()).mul(pose)
-        matBuf.clear()
-        mvp.get(matBuf)
-        GL20.glUniformMatrix4fv(locMvp, false, matBuf)
-        GL20.glUniform4f(locColor, color[0], color[1], color[2], color[3])
-        GL20.glUniform1i(locTextured, if (textured) 1 else 0)
-        GL20.glUniform1i(locTexture, 0)
     }
 }

@@ -18,7 +18,6 @@ import org.lwjgl.opengl.GL13
 import org.lwjgl.opengl.GL20
 import org.lwjgl.util.vector.Matrix4f
 import org.lwjgl.util.vector.Vector3f
-import org.lwjgl.util.vector.Vector4f
 
 import kotlin.math.abs
 
@@ -33,14 +32,10 @@ class GlassRenderContext : GuiCanvas {
     private var backdrop: GlassBackdrop? = null
     private var snapshot: GlStateSnapshot? = null
 
-    private val clipStack = ArrayDeque<LayoutBounds>()
     private val opacityStack = ArrayDeque<Float>()
     private val transformStack = ArrayDeque<Matrix4f>()
 
-    private var _mouseX: Int = 0
-    private var _mouseY: Int = 0
-
-    override fun begin(captureBackdrop: Boolean, mouseX: Int, mouseY: Int) {
+    override fun begin(captureBackdrop: Boolean) {
         snapshot = GlStateSnapshot()
         GL20.glUseProgram(0)
         val b = backdrop ?: GlassBackdrop().also { backdrop = it }
@@ -51,8 +46,6 @@ class GlassRenderContext : GuiCanvas {
         GL11.glDisable(GL11.GL_ALPHA_TEST)
         GL11.glDisable(GL11.GL_DEPTH_TEST)
         GL11.glDisable(GL11.GL_CULL_FACE)
-        _mouseX = mouseX
-        _mouseY = mouseY
     }
 
     override fun recaptureBackdrop() {
@@ -72,18 +65,6 @@ class GlassRenderContext : GuiCanvas {
 
     override fun noScissor() {
         GL11.glDisable(GL11.GL_SCISSOR_TEST)
-    }
-
-    override fun getMouseX(): Int {
-        return _mouseX
-    }
-
-    override fun getMouseY(): Int {
-        return _mouseY
-    }
-
-    override fun isMouseOver(bounds: LayoutBounds): Boolean {
-        return bounds.contains(_mouseX, _mouseY)
     }
 
     override fun drawShape(bounds: LayoutBounds, style: ShapeStyle) {
@@ -238,31 +219,6 @@ class GlassRenderContext : GuiCanvas {
         glassShader.unbind()
     }
 
-    override fun pushClip(bounds: LayoutBounds) {
-        val transformed = transformBounds(bounds)
-
-        val clip = if (clipStack.isEmpty()) {
-            transformed
-        } else {
-            clipStack.last().intersect(transformed)
-        }
-
-        clipStack.addLast(clip)
-
-        GL11.glEnable(GL11.GL_SCISSOR_TEST)
-        applyScissor(clip)
-    }
-
-    override fun popClip() {
-        clipStack.removeLast()
-
-        if (clipStack.isEmpty()) {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST)
-        } else {
-            applyScissor(clipStack.last())
-        }
-    }
-
     override fun pushOpacity(value: Float) {
         val value = value.coerceIn(0f, 1f)
         opacityStack.addLast(getOpacity() * value)
@@ -308,26 +264,5 @@ class GlassRenderContext : GuiCanvas {
             Vector3f(x, y, z)
         )
         pushTransform(matrix)
-    }
-
-    private fun applyScissor(bounds: LayoutBounds) {
-        GL11.glScissor(
-            bounds.x.toInt(),
-            (mc.displayHeight - bounds.y - bounds.height).toInt(),
-            bounds.width.toInt(),
-            bounds.height.toInt()
-        )
-    }
-
-    // 同时变换两个角，缩放变换下裁剪区域也正确
-    private fun transformBounds(bounds: LayoutBounds): LayoutBounds {
-        val matrix = getTransform()
-        val a = Vector4f(bounds.x, bounds.y, 0f, 1f)
-        val b = Vector4f(bounds.right, bounds.bottom, 0f, 1f)
-        Matrix4f.transform(matrix, a, a)
-        Matrix4f.transform(matrix, b, b)
-        val left = minOf(a.x, b.x)
-        val top = minOf(a.y, b.y)
-        return LayoutBounds(left, top, maxOf(a.x, b.x) - left, maxOf(a.y, b.y) - top)
     }
 }

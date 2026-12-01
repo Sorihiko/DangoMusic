@@ -13,7 +13,7 @@ import me.sorihiko.dango.utils.Color
 import kotlin.math.max
 
 /**
- * 播放栏上的音质标签（"标准 / 极高 / 无损"，带边框的小字）：点开是"当前歌曲音质"面板，
+ * 播放栏上的音质标签（"标准 / 极高 / 无损"，半透明圆角按钮）：点开是"当前歌曲音质"面板，
  * 选一档就按那一档重新取这首歌，从现在的位置接着放。只管当前这首，换歌回到设置里的默认音质。
  */
 internal class QualityPanel(private val ui: Ui) {

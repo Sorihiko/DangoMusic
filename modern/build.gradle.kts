@@ -72,7 +72,7 @@ subprojects {
         options.encoding = "UTF-8"
     }
 
-    // 要打进 jar 的依赖：共用代码（common/core、common/ui）以及它们用到的 Kotlin 运行库、MP3 解码、二维码
+    // 要打进 jar 的依赖：共用代码（common/core、common/ui）以及它们用到的 Kotlin 运行库、MP3 / Ogg Vorbis 解码、二维码
     val shade = configurations.create("shade") {
         isCanBeResolved = true
         isCanBeConsumed = false
@@ -125,6 +125,6 @@ subprojects {
     tasks.named<RemapJarTask>("remapJar") {
         inputFile.set(shadowJar.flatMap { it.archiveFile })
         archiveVersion.set("$modVersion+$mcVersion")
-        archiveClassifier.set(loader)                 // DangoMusic-1.1.0+1.21.1-neoforge.jar
+        archiveClassifier.set(loader)                 // DangoMusic-<version>+1.21.1-neoforge.jar
     }
 }

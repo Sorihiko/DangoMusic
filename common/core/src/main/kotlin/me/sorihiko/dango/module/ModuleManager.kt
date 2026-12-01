@@ -12,7 +12,6 @@ class ModuleManager(private val eventManager: EventManager) : Service, Registry<
     override fun load() {
         modules.values.flatten().forEach { module ->
             try {
-                module.init()
                 eventManager.addListener(module)
             }catch (e: Exception) {
                 DangoLogger.error("${module.name} init failed, skip. {}", e)
@@ -20,13 +19,7 @@ class ModuleManager(private val eventManager: EventManager) : Service, Registry<
         }
     }
 
-    override fun unload() {
-    }
-
     override fun register(item: Module) {
-        if (!(item.javaClass.isAnnotationPresent(ModuleMeta::class.java))) {
-            throw IllegalArgumentException("Module must with @ModuleMeta annotation")
-        }
         modules.computeIfAbsent(item.category) { mutableListOf() }.add(item)
     }
 
@@ -35,11 +28,5 @@ class ModuleManager(private val eventManager: EventManager) : Service, Registry<
             ?: throw IllegalStateException("Module not registered: ${clazz.name}")
 
         return clazz.cast(module)
-    }
-
-    override fun unregister(item: Module) {
-        modules.entries.removeIf { (_, v) ->
-            v.contains(item)
-        }
     }
 }

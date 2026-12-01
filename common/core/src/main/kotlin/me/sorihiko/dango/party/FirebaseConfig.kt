@@ -14,7 +14,7 @@ import java.util.Properties
  * 文件格式见仓库里的 firebase.properties.example：
  *   apiKey=AIzaSy...
  *   databaseUrl=https://xxx-default-rtdb.firebaseio.com
- *   relayUrl=https://party.example.com   （可选，一起听歌中转，见 relay/README.md）
+ *   relayUrl=https://party.example.com   （可选，一起听歌中转；留空就直连 Firebase）
  */
 object FirebaseConfig {
 

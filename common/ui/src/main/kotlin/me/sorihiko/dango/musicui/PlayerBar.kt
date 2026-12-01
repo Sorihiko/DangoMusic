@@ -6,9 +6,7 @@ import me.sorihiko.dango.module.impls.music.NeteaseMusicModule
 import me.sorihiko.dango.music.CoverCache
 import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.MusicScreen
-import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
-import me.sorihiko.dango.music.NeteaseApi
 import me.sorihiko.dango.ui.LayoutBounds
 import me.sorihiko.dango.ui.ShadowStyle
 import me.sorihiko.dango.ui.ShapeStyle
@@ -18,9 +16,8 @@ import me.sorihiko.dango.utils.Color
 
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 
-/** 底部播放栏：左边当前歌曲，中间控制按钮 + 进度条，右边单曲循环 / 随机 + 音量 */
+/** 底部播放栏：左边当前歌曲（红心 / 加到歌单），中间播放模式 / 上一首 / 播放 / 下一首 / 队列，右边音质 / 均衡器 / 变速变调 + 音量，底部进度条 */
 internal class PlayerBar(private val screen: MusicScreen, private val module: NeteaseMusicModule) {
     private val ui = screen.ui
     /** 变速变调、均衡器的按钮和面板（同时只开一个） */
@@ -54,8 +51,6 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
     private val playA = Anim()
     private val nextA = Anim()
     private val queueA = Anim()
-    private val shuffleA = Anim()
-    private val repeatA = Anim()
     private val modeA = Anim()
     private val likeA = Anim()
     /** 播放 ↔ 暂停图标的过渡 */
@@ -80,7 +75,7 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
         // 窗口窄时歌名区跟着缩短，别压到中间的按钮上（红心也要留位置）
         // 左边界：播放模式按钮（中间那组最左边）再留一点空
         val leftLimit = bar.x + bar.width / 2f - 136f
-        // 歌名后面的小按钮：网易云红心、加到歌单的 +；放不下（窗口太窄）就不显示，免得压到播放模式按钮
+        // 歌名后面的小按钮：红心、加到歌单的 +；放不下（窗口太窄）就不显示，免得压到播放模式按钮
         val likeWanted = t != null && !MusicPlayer.external && MusicSources.api(t.source).canLike
         val addWanted = add.available(t)
         val room = leftLimit - infoX - 40f - 12f
@@ -137,7 +132,7 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
             drawArtistLinks(screen, t, infoX, coverBox.y + 27f, infoW, 11f, Theme.TEXT_SECONDARY)
         } else ui.text(ui.trim(sub, infoW, 11f), infoX, coverBox.y + 27f, 11f, Theme.TEXT_SECONDARY)
 
-        // 网易云：红心（登录了才有）
+        // 红心：支持收藏的音源（网易云、酷狗）登录了才有
         if (t != null && likeShown) {
             Library.ensureLiked(t)
             val likeB = LayoutBounds(infoX + infoW + 8f, coverBox.y + cs / 2f - 14f, 28f, 28f)
@@ -390,20 +385,6 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
             ui.ctx.drawShape(d, ShapeStyle(Theme.CARD_HOVER.copy(a = Theme.CARD_HOVER.a * h), d.height / 2f))
         }
         return k
-    }
-
-    /** 随机 / 单曲循环：选中的红底渐入渐出，点击先缩再弹回 */
-    private fun toggleButton(b: LayoutBounds, vy: Float, on: Boolean, a: Anim, glyph: String, action: () -> Unit) {
-        val o = a.on.tick(if (on) 1f else 0f).coerceIn(0f, 1f)
-        val h = a.hover.tick(if (ui.hover(b)) 1f else 0f).coerceIn(0f, 1f)
-        val k = 1f + a.press.tick(0f) * 0.14f
-        val base = mixColor(Color(1f, 1f, 1f, 0.07f), Theme.CARD_HOVER, h)
-        ui.card(b.scaled(k), mixColor(base, RED.copy(a = 0.85f), o), 9f * k)
-        ui.icon(glyph, b.x + 16f, vy, 14f * k, Theme.TEXT_PRIMARY)
-        ui.hits += b to {
-            a.press.v -= 7f
-            action()
-        }
     }
 
     /** 小喇叭图标：方块 + 喇叭口，loud = 右边再加两道声波 */

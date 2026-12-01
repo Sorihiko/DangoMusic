@@ -8,7 +8,6 @@ object Keys {
     const val NONE = 0
     const val ESCAPE = 1
     const val BACK = 14
-    const val TAB = 15
     const val RETURN = 28
     const val A = 30
     const val F = 33
@@ -18,12 +17,10 @@ object Keys {
     const val SPACE = 57
     const val NUMPADENTER = 156
     const val HOME = 199
-    const val UP = 200
     const val PRIOR = 201
     const val LEFT = 203
     const val RIGHT = 205
     const val END = 207
-    const val DOWN = 208
     const val NEXT = 209
     const val DELETE = 211
 

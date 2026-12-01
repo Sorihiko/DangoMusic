@@ -7,7 +7,7 @@ import kotlin.math.min
 
 /**
  * 简单的弹簧：[x] 追目标值，[k] 越大越快、[d] 越大越不回弹；按 1/240 秒的小步走，跳帧时也稳定。
- * 界面动画（菜单、搜索框、开关、设置项变暗）都用它。
+ * 界面动画（搜索框、开关、设置项变暗）都用它。
  */
 internal class Spring(private val k: Float, private val d: Float, initial: Float = 0f) {
     var x = initial

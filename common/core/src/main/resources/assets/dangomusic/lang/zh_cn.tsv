@@ -12,14 +12,10 @@ Click, then press a key · Backspace clears	点击后按键设置，退格键清
 Song card	歌曲卡片
 Overlay	悬浮显示
 Dynamic Island	灵动岛
-Placement	位置
-In the world	世界中的歌词
 Glow	发光
 Deep Glow	柔和光晕
 Motion	动态效果
 Animation	动画
-Now playing	正在播放
-Classic overlay	经典悬浮显示
 Other	其他
 More	更多设置
 Press a key	请按键
@@ -47,7 +43,6 @@ Hotkey to turn lyrics on or off	显示或隐藏歌词的快捷键
 3D lyrics	3D 歌词
 Show lyrics floating in the world	在世界中显示漂浮歌词
 Show the current song in the top left	在左上角显示当前歌曲
-Cover	封面
 Show the album cover in the top left	在左上角显示专辑封面
 Scale	大小
 Lyrics size	歌词大小
@@ -151,7 +146,6 @@ HOST	房主
 Close room	关闭房间
 Leave room	离开房间
 Resync	重新同步
-Everyone streams from their own NetEase account, so VIP songs need VIP on each side.	每位成员使用自己的网易云账号播放，VIP 歌曲需要各自拥有会员。
 Refresh QR	刷新二维码
 Failed to get QR code	获取二维码失败
 Getting QR code…	正在获取二维码…
@@ -160,14 +154,11 @@ Scanned. Confirm login on your phone	已扫码，请在手机上确认登录
 QR code expired	二维码已过期
 Something went wrong. Please try again	出错了，请重试
 Please wait…	请稍候…
-Reading playlists…	正在读取歌单…
 No playlists found (check your connection or login)	没有读到歌单（检查网络或登录）
-Failed to read playlists	读取歌单失败
 Loading…	加载中…
 Unable to get playback URL	拿不到播放地址
 You don't have permission to play this song	这首歌没有播放权限
 Log in to play (VIP songs require membership)	需要登录才能播放（VIP 歌曲）
-Preview only	仅试听片段
 Load failed: 	加载失败：
 Playback failed: 	播放失败：
 PAUSED	已暂停
@@ -191,30 +182,12 @@ QQ Music	QQ 音乐
 Kugou	酷狗
 Music source	音乐来源
 Select a music provider	选择音乐平台
-Guest beta	游客模式 · Beta
-Search this platform using the search box.	在左侧搜索框输入歌名或歌手，即可搜索当前平台。
-Guest mode: accounts, playlists and charts are coming later.	游客测试版：登录、歌单和排行榜暂未开放。
-Some songs require login or payment and cannot play in this beta.	部分歌曲受登录、付费或地区限制，本测试版可能无法播放。
-Lyrics use line timing. NetEase word timing is unchanged.	新音源暂用逐行歌词；网易云逐字歌词仍然可用。
-Guest beta: search and play. Accounts and playlists are not available yet.	游客测试版：支持搜索和播放，登录及个人歌单暂未开放。
 Source unavailable. Please retry.	音乐来源暂时不可用，请重试。
 No guest MP3 available. Login, payment or regional restrictions may apply.	未取得游客可播放的 MP3，可能受登录、付费或地区限制。
 Unable to download this guest MP3. Try another song.	音频下载失败，请尝试其他歌曲。
-QQ / Kugou listening parties are not available in this beta. Leave the room first.	测试版暂不支持 QQ／酷狗一起听歌，请先退出房间。
-QQ / Kugou listening parties are not available in this beta. Play a NetEase song first.	测试版暂不支持 QQ／酷狗一起听歌，请先播放网易云歌曲。
 Log in	登录
-Log in to QQ Music	登录 QQ 音乐
-Log in to Kugou	登录酷狗
-Scan with the mobile QQ app	使用手机 QQ 扫码
 Scan with the Kugou Music app	使用酷狗音乐 App 扫码
-Playlists coming later	个人歌单暂未开放
-Scan the QR code to use your account.	扫码登录后，使用自己的账号权限播放。
-Playback uses your account permissions.	当前播放使用你自己的账号权限。
-Personal playlists and charts are coming later.	个人歌单和排行榜暂未开放。
-Membership and regional restrictions still apply.	会员权限和平台地区限制仍然适用。
-Beta: search and play. Personal playlists and charts are not available yet.	测试版支持登录、搜索和播放，个人歌单及排行榜暂未开放。
 Login request failed. Refresh the QR code and try again.	登录请求失败，请刷新二维码重试。
-The platform requires additional verification. Please refresh and try again.	平台要求额外验证，请刷新二维码重试。
 Unable to clear the saved login. Please try again.	未能清除本地登录状态，请重试。
 No playable MP3. Your login may have expired, or this song is restricted by membership or region.	未取得可播放的 MP3，登录可能过期，或歌曲受会员、地区限制。
 Playback request failed. Check your connection or log in again.	播放请求失败，请检查网络或重新登录。
@@ -240,7 +213,6 @@ Please reopen the playlist and try again.	请重新打开歌单后重试。
 Log in to QQ Music to read your playlists.	请登录 QQ 音乐以读取你的歌单。
 This source is unavailable in this room. Create a new room with the updated mod.	此房间不支持该音源，请使用新版模组重新创建房间。
 This room requires a newer DangoMusic version.	此房间需要更新版本的 DangoMusic。
-Kugou listening parties are not available yet. Play a NetEase or QQ Music song first.	暂未支持酷狗一起听歌，请先播放网易云或 QQ 音乐歌曲。
 Everyone streams from their own music account. VIP and region permissions apply to each member.	每个人使用自己的音乐账号播放，会员和地区权限分别生效。
 QQ Music playback request failed. Please retry.	QQ 音乐播放请求失败，请重试。
 QQ Music login is no longer valid. Please log in again.	QQ 音乐登录已失效，请重新登录。
@@ -299,10 +271,6 @@ Translation animation	翻译出场动画
 The translation appears character by character like the lyrics	翻译像歌词一样逐字出现
 Translation wiggle	翻译抖动
 The translation wiggles like the lyrics (uses the Wiggle speed and amount)	翻译也像歌词一样抖动（用抖动的速度和幅度）
-Lyric color	歌词颜色
-Color of the 3D lyrics	3D 歌词的文字颜色
-Translation color	翻译颜色
-Color of the translation	翻译的文字颜色
 Under each line	原文下方
 Cockpit lyrics	驾驶舱歌词
 Along the side of the screen	贴在屏幕一侧
@@ -330,7 +298,6 @@ Spin	转圈
 Creatures also spin around steadily	生物同时匀速转圈
 Spin speed	转圈速度
 How fast creatures spin: 1× is one turn every four beats	转圈有多快：1× 是四拍转一圈
-Dance amount	摇的幅度
 How much creatures squash and stretch	压扁拉长得多厉害
 Beat offset	踩点偏移
 Move the bounce earlier or later if it doesn't land on the beat	没踩在点上时，把弹的时刻往前或往后挪
@@ -350,7 +317,6 @@ Sound around you	音乐跟着环境变
 Echo follows the room you are in (size and materials), muffled underwater	回声跟着你所在的空间变（大小、墙的材质），水下变闷
 Rain	下雨压低
 A little quieter in rain and thunder	下雨、打雷时音量稍微降低
-Effect strength	效果强度
 How strong the environment effects are	环境音效的强弱
 Scan with Kugou Lite	使用酷狗概念版 App 扫码
 Free VIP claimed for you every day	每天自动领免费会员
@@ -365,7 +331,6 @@ Could not remove from Liked songs. Please retry.	没能取消红心，请重试�
 Show sound rays	显示声音射线
 Debug: draw the rays used to measure the room, and its numbers	调试用：把测量房间的射线画出来，并在左上角显示算出的参数
 Lyric font	歌词字体
-Default	默认
 Fonts folder: 	字体文件夹：
  (put .ttf / .otf files here)	（把 .ttf / .otf 放进去）
 Lyric colors	歌词配色
@@ -398,7 +363,6 @@ Auto-skip stopped after repeated playback failures.	连续播放失败，已停�
 No decodable audio was found.	没有可解码的音频。
 This song could not be played. Skipped to the next song.	该歌曲无法播放，已跳过到下一首。
 
- · Unable to play	 · 无法播放
 Unable to play this song	无法播放这首歌
 Someone in the room cannot play this song. Check the room member list; account access, region or network may be the cause.	房间里有人无法播放这首歌，请查看成员列表；可能与账号权限、地区或网络有关。
 Ogg Opus audio is not supported yet.	暂不支持 Ogg Opus 音频。

@@ -147,8 +147,6 @@ object ModernPlatform : Platform {
             return PlayerPose(p.x, p.eyeY, p.z, p.yRot, p.xRot)
         }
 
-    override fun showChatMessage(message: String, copyText: String, copyHint: String): Boolean = McCompat.showChatMessage(message, copyText, copyHint)
-
     override fun openMusicScreen() {
         if (McCompat.glAvailable) McCompat.setScreen(ModernMusicScreen(McCompat.currentScreen())) else McCompat.notifyNoGl(again = true)
     }

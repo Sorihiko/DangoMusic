@@ -8,6 +8,4 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 public @interface EventHandler {
-    boolean ignoreCanceled() default true;
-    int priority() default 0;
 }

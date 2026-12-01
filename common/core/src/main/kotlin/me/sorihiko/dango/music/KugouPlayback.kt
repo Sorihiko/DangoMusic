@@ -6,7 +6,7 @@ import java.math.BigInteger
 import java.security.MessageDigest
 import java.net.SocketTimeoutException
 
-/** 普通版先沿用网页登录；目录信息不匹配时退回 hash，再尝试普通版 MP3 接口。 */
+/** 普通版账号取播放地址：要高于 128k 时先问 App 接口，再问网页接口，最后向 App 要 128k；带专辑信息问不到时只按 hash 再问一次。 */
 internal class KugouPlayback @JvmOverloads constructor(
     private val web: (NeteaseTrack, NativeAccount, Boolean) -> JsonObject = { t, a, metadata -> KugouWeb.songInfo(t, a, metadata) },
     private val app: (NeteaseTrack, NativeAccount, String, Boolean) -> JsonObject = ::request,

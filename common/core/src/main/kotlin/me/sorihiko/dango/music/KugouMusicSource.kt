@@ -53,7 +53,6 @@ object KugouMusicSource : MusicSourceApi {
         // 排行榜、搜索与云歌单的大小写和嵌套层级不同；不能拿高音质 hash 冒充标准版。
         val hash = sequenceOf(value("hash", "Hash", "filehash", "FileHash", "fileHash", "audio_hash", "audioHash"), audio.text("hash_128"), audio.text("hash"))
             .map { it.trim().uppercase(java.util.Locale.ROOT) }.firstOrNull { it.matches(Regex("[A-F0-9]{32}")) } ?: return null
-        if (!hash.matches(Regex("[A-F0-9]{32}"))) return null
         val filename = song.text("filename").ifEmpty { song.text("FileName").ifEmpty { song.text("name") } }
         val title = value("songname", "SongName", "songName", "audio_name").ifEmpty { filename.substringAfter(" - ",filename) }
         // 歌手 ID 只有部分接口给（排行榜、歌单的 singerinfo / authors），搜索结果里没有：点进歌手页时按名字找

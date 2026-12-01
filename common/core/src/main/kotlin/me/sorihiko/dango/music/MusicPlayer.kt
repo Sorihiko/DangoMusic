@@ -11,7 +11,7 @@ import javax.sound.sampled.SourceDataLine
 import kotlin.math.max
 
 /**
- * 内置网易云播放器：下载 mp3 → JLayer 解码 → Java Sound 输出（安卓等不带声音库的 Java 改用游戏的 OpenAL，见 [AudioOutput]）。
+ * 内置播放器（网易云 / QQ / 酷狗）：下载音频 → [AudioDecoder] 解码（MP3 / FLAC / Vorbis）→ Java Sound 输出（安卓等不带声音库的 Java 改用游戏的 OpenAL，见 [AudioOutput]）。
  * 播放进度 = 起始偏移 + 声卡实际已经播放的时长，所以歌词同步是精确的，拖动进度条也没问题。
  */
 object MusicPlayer {
@@ -464,10 +464,6 @@ object MusicPlayer {
         return e.javaClass.simpleName + if (m.isNullOrBlank()) "" else ": $m"
     }
 
-    /**
-     * 打开声卡输出。默认设备打不开时（被别的程序独占、格式不支持等），
-     * 依次试系统里其它能输出这个格式的设备。
-     */
     /** 测试用：-Ddangomusic.openal=true 时电脑上也用游戏的 OpenAL 放歌 */
     private val forceOpenAl = java.lang.Boolean.getBoolean("dangomusic.openal")
     private var loggedOutput = ""
@@ -532,6 +528,10 @@ object MusicPlayer {
         DangoLogger.info("Dango Music: playing through {}", name)
     }
 
+    /**
+     * 打开声卡输出。默认设备打不开时（被别的程序独占、格式不支持等），
+     * 依次试系统里其它能输出这个格式的设备。
+     */
     private fun openLine(format: AudioFormat, bufferBytes: Int): SourceDataLine {
         var last: Throwable? = null
         try {

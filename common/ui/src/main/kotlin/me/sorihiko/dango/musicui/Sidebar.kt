@@ -182,7 +182,6 @@ internal class Sidebar(private val screen: MusicScreen) {
         nav("♫", I18n.text("Now Playing"), page == Page.QUEUE, false) { screen.go(Page.QUEUE) }
         nav("♬", if (ListenParty.role == ListenParty.Role.NONE) I18n.text("Listen Together") else I18n.text("Listen Together · ") + ListenParty.members.size,
             page == Page.PARTY, ListenParty.role != ListenParty.Role.NONE) { screen.go(Page.PARTY) }
-        val netease = MusicSources.selected == MusicSource.NETEASE
         val playlists = Library.playlists
         // 云盘是固定入口，不跟着歌单滚动；列表未加载完时也允许直接打开。
         CloudDrives.entry(MusicSources.selected)?.let { cloud ->
@@ -240,7 +239,7 @@ internal class Sidebar(private val screen: MusicScreen) {
 
         // 设置按钮（歌单会在打开播放器时自动刷新，不需要刷新按钮）；被音源菜单盖住时不画
         val settingsY = side.bottom - footerH + 8f
-        if (menuNow == null || menuNow.y > settingsY + 32f) drawSettingsButton(x, iw, settingsY, page)
+        if (menuNow == null || menuNow.y > settingsY + 32f) drawSettingsButton(x, iw, settingsY)
 
         drawAccount(side)
         if (menuNow != null) drawSourceMenu(side, menuRect(side))
@@ -251,7 +250,7 @@ internal class Sidebar(private val screen: MusicScreen) {
     }
 
     /** 设置按钮：点一下先缩一下再弹回来，选中的红色渐入渐出（点击区域固定，动画只改画出来的样子） */
-    private fun drawSettingsButton(x: Float, iw: Float, by: Float, page: Page) {
+    private fun drawSettingsButton(x: Float, iw: Float, by: Float) {
         val ctx = ui.ctx
         val sb = LayoutBounds(x, by, iw, 32f)
         val o = settingsOn.x.coerceIn(0f, 1f)

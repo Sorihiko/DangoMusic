@@ -4,9 +4,6 @@ import me.sorihiko.dango.gfx.Texture
 import me.sorihiko.dango.utils.Color
 
 interface RenderContext {
-    fun getMouseX(): Int
-    fun getMouseY(): Int
-    fun isMouseOver(bounds: LayoutBounds): Boolean
     fun drawShape(bounds: LayoutBounds, style: ShapeStyle = ShapeStyle())
     fun drawText(text: String, x: Float, y: Float, style: FontStyle)
     fun drawImage(bounds: LayoutBounds, image: Texture)
@@ -16,8 +13,6 @@ interface RenderContext {
      * 没有可用背景时（例如 HUD 中）退化为半透明圆角矩形。
      */
     fun drawGlass(bounds: LayoutBounds, style: GlassStyle = GlassStyle())
-    fun pushClip(bounds: LayoutBounds)
-    fun popClip()
     fun pushOpacity(value: Float)
     fun popOpacity()
     fun getOpacity(): Float

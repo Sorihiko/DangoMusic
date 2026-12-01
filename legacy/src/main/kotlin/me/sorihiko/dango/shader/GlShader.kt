@@ -41,8 +41,6 @@ abstract class GlShader(
         return emptyArray()
     }
 
-    fun getProgramID(): Int = programId
-
     fun bind() {
         GL20.glUseProgram(programId)
     }

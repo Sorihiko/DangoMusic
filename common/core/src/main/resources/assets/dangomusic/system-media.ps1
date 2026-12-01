@@ -44,7 +44,6 @@ while ($true) {
                     app = [string]$s.SourceAppUserModelId
                     title = [string]$p.Title
                     artist = [string]$p.Artist
-                    album = [string]$p.AlbumTitle
                     status = [string]$s.GetPlaybackInfo().PlaybackStatus
                     pos = [long]$tl.Position.TotalMilliseconds
                     end = [long]$tl.EndTime.TotalMilliseconds

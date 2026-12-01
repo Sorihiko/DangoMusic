@@ -19,7 +19,6 @@ import com.mojang.blaze3d.opengl.GlTexture
 import com.mojang.blaze3d.opengl.GlTextureView
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.textures.FilterMode
 import com.mojang.blaze3d.textures.GpuTexture
 import com.mojang.blaze3d.textures.TextureFormat
 import net.minecraft.client.Minecraft
@@ -65,7 +64,7 @@ internal object GlCache {
 }
 
 /**
- * 1.21.11 专用的几处写法（同一件事在不同 Minecraft 版本里 API 不一样）。
+ * 1.21.10 专用的几处写法（同一件事在不同 Minecraft 版本里 API 不一样）。
  * 每个版本在 src/mc<版本>/ 里放一份，构建时按版本选用，对外的样子完全一样。
  *
  * 1.21.5 起原版画东西的方式大改：每次画都自己绑帧缓冲、着色器、采样器，投影矩阵放在显存里（不再能直接读）。
@@ -75,7 +74,7 @@ internal object McCompat {
     /** 游戏（包括其他模组）已经加载完：加载画面已经消失 */
     fun gameLoaded(mc: Minecraft): Boolean = mc.overlay == null
 
-    /** 是不是在自己开的、看不见的 OpenGL 环境里画（只有 26.2 选 Vulkan 时的试验会这样） */
+    /** 是不是在自己开的、看不见的 OpenGL 环境里画（只有 26.x 选 Vulkan 时会这样） */
     val offscreenGl: Boolean get() = false
 
     /** 世界这一轮画完（只有选 Vulkan 时有事做） */
@@ -149,7 +148,7 @@ internal object McCompat {
 
     // ------------------------------------------------------------ 投影矩阵
 
-    /** 世界的投影矩阵：每帧世界画完时从显存里读出来（含视角摇晃，和原版画世界用的完全一样） */
+    /** 世界的投影矩阵：每帧世界画完时取一次，优先用 mixin 抄下来的那份，没抄到才从显存读（含视角摇晃，和原版画世界用的完全一样） */
     private val worldProjection = Matrix4f()
 
     /** 我们自己换上的正交投影（画屏幕上的东西用），可以嵌套 */
@@ -402,7 +401,7 @@ internal object McCompat {
         Minecraft.getInstance().setScreen(screen)
     }
 
-    /** 能不能用 OpenGL 画（26.x 起可以选 Vulkan，那时我们画不了） */
+    /** 能不能用 OpenGL 画（26.x 选了 Vulkan、又开不出自己的 OpenGL 环境时才不能） */
     val glAvailable: Boolean get() = true
 
     /** 原版开始画界面之前（只有 26.x 用到） */
@@ -418,14 +417,6 @@ internal object McCompat {
             if (copyHint.isEmpty()) clickable else clickable.withHoverEvent(net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(copyHint)))
         }
         return Component.literal(message.substring(0, at)).append(link).append(message.substring(at + copyText.length))
-    }
-
-    /** 玩家进入世界后显示本地提示，不发送服务器聊天。 */
-    fun showChatMessage(message: String, copyText: String, copyHint: String): Boolean {
-        val client = Minecraft.getInstance()
-        if (client.player == null) return false
-        client.gui.chat.addMessage(copyableChatMessage(message, copyText, copyHint))
-        return true
     }
 
     /** 不能用 OpenGL 时提示玩家（这些版本一定能用） */

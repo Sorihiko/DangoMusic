@@ -8,7 +8,7 @@ import net.minecraft.util.EnumChatFormatting
 import net.minecraft.util.IChatComponent
 import java.util.IdentityHashMap
 
-/** 1.8.9 没有 COPY_TO_CLIPBOARD；只由本地鼠标事件处理自己创建的链接。 */
+/** 1.8.9 没有 COPY_TO_CLIPBOARD；链接用 SUGGEST_COMMAND 做，并记下自己创建的事件，[copyValue] 靠它取回要复制的内容。 */
 internal object LegacyChatCopy {
     private val copies = IdentityHashMap<ClickEvent, String>()
 

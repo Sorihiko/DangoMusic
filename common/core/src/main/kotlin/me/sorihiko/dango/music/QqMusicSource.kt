@@ -4,7 +4,7 @@ import com.google.gson.JsonObject
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.lyrics.LyricsProvider
 
-/** Native QQ Music client. MP3 only: the shared player uses JLayer. */
+/** Native QQ Music client. Playback requests MP3 or FLAC files, following the quality setting. */
 object QqMusicSource : MusicSourceApi {
     override val source = MusicSource.QQ
     private const val REFERER = "https://y.qq.com/"

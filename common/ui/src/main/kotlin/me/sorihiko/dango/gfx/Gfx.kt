@@ -82,9 +82,8 @@ interface GuiCanvas : RenderContext {
     /**
      * 开始画一帧：保存渲染状态、设好混合。
      * [captureBackdrop] = 先截一张当前画面给液态玻璃做背景（不截时玻璃退化成半透明面板）。
-     * 鼠标位置是逻辑坐标（悬停效果用）。
      */
-    fun begin(captureBackdrop: Boolean, mouseX: Int, mouseY: Int)
+    fun begin(captureBackdrop: Boolean)
 
     /** 结束一帧：关掉裁剪，恢复渲染状态 */
     fun end()

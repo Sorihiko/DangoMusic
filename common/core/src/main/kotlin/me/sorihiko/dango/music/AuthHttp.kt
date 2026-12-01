@@ -7,11 +7,10 @@ import java.net.CookieManager
 import java.net.HttpCookie
 import java.net.HttpURLConnection
 import java.net.URI
-import java.net.URL
 
 /** Login transport: isolated cookie jars, HTTPS only, explicit provider host allowlist. */
 internal object AuthHttp {
-    class Response(val code: Int, val body: ByteArray, val location: String?) {
+    class Response(val code: Int, val body: ByteArray) {
         fun text() = String(body, Charsets.UTF_8)
         fun json(): JsonObject {
             try {
@@ -89,7 +88,7 @@ internal object AuthHttp {
                 }
                 output.toByteArray()
             } else ByteArray(0)
-            return Response(code, bytes, conn.getHeaderField("Location")?.let { URL(uri.toURL(), it).toString() })
+            return Response(code, bytes)
         } catch (_: Exception) {
             // Transport exceptions may contain the full URL, including a provider token.
             throw IllegalStateException("Authentication request failed")

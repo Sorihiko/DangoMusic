@@ -10,7 +10,6 @@ import javax.imageio.ImageIO
 
 /** Native web QR flows. Requests, cookies and credentials stay isolated for each provider. */
 object NativeLogin {
-    @Volatile var source = MusicSource.QQ; private set
     @Volatile var state = NeteaseLogin.State.IDLE; private set
     @Volatile var qrImage: BufferedImage? = null; private set
     @Volatile var qrVersion = 0; private set
@@ -29,7 +28,7 @@ object NativeLogin {
         val current = synchronized(lock) {
             appChannel?.close(); appChannel = null
             ++session
-            source = provider; state = NeteaseLogin.State.LOADING; qrImage = null; message = ""
+            state = NeteaseLogin.State.LOADING; qrImage = null; message = ""
             liteImage = null
             liteState = if (provider == MusicSource.KUGOU) NeteaseLogin.State.LOADING else NeteaseLogin.State.IDLE
             session
@@ -58,7 +57,7 @@ object NativeLogin {
         appChannel?.close(); appChannel = null
         ++session; qrImage = null; liteImage = null
         if (state != NeteaseLogin.State.SUCCESS) state = NeteaseLogin.State.IDLE
-        if (liteState != NeteaseLogin.State.SUCCESS) liteState = NeteaseLogin.State.IDLE
+        liteState = NeteaseLogin.State.IDLE
     }
 
     /** 已经登录成功就不再改状态：酷狗两个码同时在轮询，另一个码的后续状态不能把"成功"盖掉 */
@@ -132,10 +131,9 @@ object NativeLogin {
         }
     }
 
-    private fun qqRequest(method: String, params: JsonObject, loginType: Int? = null) = JsonObject().apply {
+    private fun qqRequest(method: String, params: JsonObject) = JsonObject().apply {
         add("comm", JsonObject().apply {
             addProperty("ct", 23); addProperty("cv", 0)
-            if (loginType != null) addProperty("tmeLoginType", loginType)
         })
         add("req_0", JsonObject().apply {
             addProperty("module", "music.login.LoginServer"); addProperty("method", method); add("param", params)
@@ -233,7 +231,6 @@ object NativeLogin {
                     val account = NativeAccount(MusicSource.KUGOU, id, nickname, token, KugouDevice.get().guid, cookies,
                         avatarUrl = avatar, concept = true)
                     success(current, account)
-                    update(current) { liteState = NeteaseLogin.State.SUCCESS }
                     // 登录后马上领今天的免费会员（不等第一首歌）
                     Thread({ KugouLite.ensureDailyVip(account) }, "Dango-kugou-lite-VIP").apply { isDaemon = true; start() }
                     return

@@ -27,8 +27,8 @@ object UpdateChecker {
     /** 一个发布版本：版本号、发布页、各个 jar 的文件名和下载地址 */
     class Release(val version: String, val page: String, val assets: List<Pair<String, String>>)
 
-    /** 有更新时给界面用：新版本号、发布页、适合当前游戏版本的 jar 的下载地址（找不到就是发布页） */
-    class Info(val version: String, val page: String, val download: String)
+    /** 有更新时给界面用：新版本号、适合当前游戏版本的 jar 的下载地址（找不到就是发布页） */
+    class Info(val version: String, val download: String)
 
     const val GITHUB_LATEST = "https://api.github.com/repos/Sorihiko/DangoMusic/releases/latest"
     private const val CACHE_MS = 12 * 60 * 60_000L
@@ -99,7 +99,7 @@ object UpdateChecker {
         if (release.version.isEmpty() || compareVersions(release.version, current) <= 0) return null
         val jar = "DangoMusic-" + release.version + "+" + target + ".jar"
         val download = release.assets.firstOrNull { it.first == jar }?.second ?: release.page
-        return Info(release.version, release.page, download)
+        return Info(release.version, download)
     }
 
     // ---------------------------------------------------------------- 提醒过没有

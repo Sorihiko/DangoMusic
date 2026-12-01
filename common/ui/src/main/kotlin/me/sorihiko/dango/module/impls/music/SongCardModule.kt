@@ -5,7 +5,6 @@ import me.sorihiko.dango.event.EventHandler
 import me.sorihiko.dango.events.HudRenderEvent
 import me.sorihiko.dango.font.MixedText
 import me.sorihiko.dango.gfx.GuiCanvas
-import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.module.Category
 import me.sorihiko.dango.module.Module
 import me.sorihiko.dango.module.ModuleMeta
@@ -105,7 +104,7 @@ class SongCardModule : Module() {
         }
 
         val ctx = context ?: DangoClient.gfx.newCanvas().also { context = it }
-        ctx.begin(true, mx.toInt(), my.toInt())
+        ctx.begin(true)
         try {
             ctx.pushScale(uiScale, uiScale, 1f)
             ctx.pushOpacity(appear)
@@ -195,7 +194,7 @@ class SongCardModule : Module() {
         }
     }
 
-    // ---------------------------------------------------------------- 文字（拉丁用菜单字体，中文用 MC 字体）
+    // ---------------------------------------------------------------- 文字（拉丁用菜单字体，中文用平滑字体）
 
     private fun fmt(ms: Long): String {
         val s = max(0L, ms / 1000)

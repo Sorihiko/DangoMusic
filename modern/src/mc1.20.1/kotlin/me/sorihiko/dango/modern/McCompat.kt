@@ -46,13 +46,13 @@ internal object McCompat {
     /** 游戏（包括其他模组）已经加载完：加载画面已经消失 */
     fun gameLoaded(mc: Minecraft): Boolean = mc.overlay == null
 
-    /** 是不是在自己开的、看不见的 OpenGL 环境里画（只有 26.2 选 Vulkan 时的试验会这样） */
+    /** 是不是在自己开的、看不见的 OpenGL 环境里画（只有 26.x 选 Vulkan 时会这样） */
     val offscreenGl: Boolean get() = false
 
     /** 世界这一轮画完（只有选 Vulkan 时有事做） */
     fun endWorld() {}
 
-    /** 1.21.11 / 26.x 才用：HUD 先画到贴图上。这个版本界面是直接画的，HUD 在 [hudOverlay] 里画 */
+    /** 26.x 才用：HUD 先画到贴图上。这个版本界面是直接画的，HUD 在 [hudOverlay] 里画 */
     fun renderHudLayer(block: () -> Unit) {}
 
     /** 原版画完暗角：先把原版排好的界面画掉，再直接画我们的 HUD（这样暗角压不到它） */
@@ -218,7 +218,7 @@ internal object McCompat {
         Minecraft.getInstance().setScreen(screen)
     }
 
-    /** 能不能用 OpenGL 画（26.x 起可以选 Vulkan，那时我们画不了） */
+    /** 能不能用 OpenGL 画（26.x 选了 Vulkan、又开不出自己的 OpenGL 环境时才不能） */
     val glAvailable: Boolean get() = true
 
     /** 原版开始画界面之前（只有 26.x 用到） */
@@ -234,14 +234,6 @@ internal object McCompat {
             if (copyHint.isEmpty()) clickable else clickable.withHoverEvent(net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, Component.literal(copyHint)))
         }
         return Component.literal(message.substring(0, at)).append(link).append(message.substring(at + copyText.length))
-    }
-
-    /** 玩家进入世界后显示本地提示，不发送服务器聊天。 */
-    fun showChatMessage(message: String, copyText: String, copyHint: String): Boolean {
-        val client = Minecraft.getInstance()
-        if (client.player == null) return false
-        client.gui.chat.addMessage(copyableChatMessage(message, copyText, copyHint))
-        return true
     }
 
     /** 不能用 OpenGL 时提示玩家（这些版本一定能用） */

@@ -9,8 +9,6 @@ object TrackLoadProgress {
     private val listener = ThreadLocal<((Int, Int) -> Unit)?>()
     private val partialListener = ThreadLocal<((List<NeteaseTrack>) -> Unit)?>()
 
-    fun <T> track(onProgress: (Int, Int) -> Unit, block: () -> T): T = track(onProgress, null, block)
-
     fun <T> track(onProgress: (Int, Int) -> Unit, onPartial: ((List<NeteaseTrack>) -> Unit)?, block: () -> T): T {
         listener.set(onProgress)
         partialListener.set(onPartial)

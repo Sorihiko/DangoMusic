@@ -242,9 +242,6 @@ object CjkFont {
 
     // ---------------------------------------------------------------- 贴图
 
-    // OpenGL 3.2 core 一定支持多级纹理
-    private const val canMipmap = true
-
     private fun genMipmap() {
         GL30.glGenerateMipmap(GL11.GL_TEXTURE_2D)
     }
@@ -252,7 +249,7 @@ object CjkFont {
     private fun newPage() {
         val prev = Gl.currentTexture()
         val id = Gl.genTexture()
-        // 白色 RGB + 字形透明度：不管当前的纹理环境是什么模式，颜色都由顶点颜色决定，不会变黑
+        // 白色 RGB + 字形透明度：画的时候是"颜色 × 贴图"，字的颜色只由 Fixed 的当前颜色决定
         val zero = BufferUtils.createByteBuffer(PAGE * PAGE * 4)
         Gl.withDefaultUnpack {
             GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, PAGE, PAGE, 0, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, zero)
@@ -260,14 +257,10 @@ object CjkFont {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR)
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE)
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE)
-        if (canMipmap) {
-            // 缩小显示时用多级纹理，字不会发虚闪烁；只到第 2 级，避免相邻字形串色
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 2)
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR)
-            genMipmap()
-        } else {
-            GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR)
-        }
+        // 缩小显示时用多级纹理，字不会发虚闪烁；只到第 2 级，避免相邻字形串色
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL12.GL_TEXTURE_MAX_LEVEL, 2)
+        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR_MIPMAP_LINEAR)
+        genMipmap()
         Gl.bindTexture(prev)
         pages += id
         dirty += false
@@ -293,7 +286,7 @@ object CjkFont {
     private fun bindPage(i: Int) {
         Gl.bindTexture(pages[i])
         if (dirty[i]) {
-            if (canMipmap) genMipmap()
+            genMipmap()
             dirty[i] = false
         }
     }
@@ -302,7 +295,7 @@ object CjkFont {
 
     /** 从 x 开始、以 baseline 为基线画一段文字 */
     fun draw(s: String, x: Float, baseline: Float, size: Float, style: Int) {
-        val list = s.map { glyph(it, style) }   // 先把字形都准备好（上传贴图不能放在 glBegin 里）
+        val list = s.map { glyph(it, style) }   // 先把字形都准备好（没见过的字要现画、上传贴图，在 Imm.begin 之前做完）
         var pen = x
         var bound = -1
         var begun = false

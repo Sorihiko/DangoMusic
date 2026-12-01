@@ -47,7 +47,7 @@ object I18n {
         return source
     }
 
-    private val messagePrefixes = listOf("加载失败：", "播放失败：", "Load failed: ", "Playback failed: ")
+    private val messagePrefixes = listOf("加载失败：", "播放失败：")
     private val messagePatterns = listOf(
         Regex("正在加入 (.+) …") to "Joining %s…",
         Regex("房间 (.+) 不存在") to "Room %s does not exist",

@@ -9,7 +9,6 @@ import me.sorihiko.dango.gfx.CjkStyle
 import me.sorihiko.dango.lyrics.LyricLine
 import me.sorihiko.dango.lyrics.LyricSplit
 import me.sorihiko.dango.lyrics.Lyrics
-import me.sorihiko.dango.lyrics.LyricsProvider
 import me.sorihiko.dango.lyrics.TextFlash
 import me.sorihiko.dango.module.Category
 import me.sorihiko.dango.module.Module
@@ -58,7 +57,7 @@ private const val TRANSLATION_SCALE = 0.72f
 private const val TRANSLATION_WRAP = 270
 
 /**
- * 歌词：内置播放器放歌时，从网易云取（逐字）歌词，一句句以动画漂浮在世界里。
+ * 歌词：内置播放器放歌时，从歌曲所在的音源取（逐字）歌词，一句句以动画漂浮在世界里。
  * 另外负责左上角原版风格的"正在播放"（Now playing / Cover）。
  */
 @ModuleMeta(Category.MUSIC, "Lyrics")
@@ -226,7 +225,7 @@ class LyricsModule : Module() {
 
     private var current: NowPlaying? = null
     private var currentKey: String? = null
-    private var songPos = 0.0                 // 毫秒，本地平滑时钟
+    private var songPos = 0.0                 // 毫秒，这一帧从播放器取到的进度
     private var lastSeenNanos = 0L
     private var lastIndex = -1
 
@@ -356,7 +355,7 @@ class LyricsModule : Module() {
         s.track.coverUrl.takeIf { it.isNotEmpty() }?.let { cover.requestUrl(s.key, it) }
         DangoClient.gfx.guarded {
             cover.upload()
-            drawNowPlaying(s, null)
+            drawNowPlaying(s)
         }
     }
 
@@ -434,7 +433,7 @@ class LyricsModule : Module() {
                         if (deepGlow.begin()) {
                             glowPass = true
                             try {
-                                drawWorld(e.partialTicks, songNow, lyrics, beat)
+                                drawWorld(songNow)
                             } finally {
                                 glowPass = false
                             }
@@ -453,7 +452,7 @@ class LyricsModule : Module() {
                     // 发光画完，把文字需要的渲染状态重新设好
                     gfx.world.resync()
                 }
-                drawWorld(e.partialTicks, songNow, lyrics, beat)
+                drawWorld(songNow)
             }
         }
     }
@@ -464,7 +463,7 @@ class LyricsModule : Module() {
         if (!enabled) return
         val s = current
         DangoClient.gfx.guarded {
-            if (nowPlaying.get() && s != null && !songCardCovers()) drawNowPlaying(s, currentKey?.let { lyricsFor(it) })
+            if (nowPlaying.get() && s != null && !songCardCovers()) drawNowPlaying(s)
             // 关掉驾驶舱歌词后也再画几帧，让列表淡出而不是一下子消失（完全淡出后什么都不画）
             if (cockpit.get() || !side.idle) drawSide(s)
             Dance.tapStatus()?.let { drawTapStatus(it) }
@@ -657,7 +656,6 @@ class LyricsModule : Module() {
         return out.filter { it.isNotEmpty() }
     }
 
-    // 默认暖白偏粉；翻译默认比原文稍灰一点（设置里可以改）
     /** 封面的代表色（选了封面主色 / 封面渐变、并且这首歌的封面已经出来时才有） */
     private fun coverColors(): List<Int>? {
         if (lyricColors.value != COLORS_COVER && lyricColors.value != COLORS_GRADIENT) return null
@@ -843,7 +841,7 @@ class LyricsModule : Module() {
     }
 
     /**
-     * 翻译：画在原文下面，字小一点、淡一点；原文开始出现后整行淡入（不逐字）。
+     * 翻译：画在原文下面，字小一点、淡一点；按设置逐字出现、抖动，两个开关都关掉时整行一起淡入。
      * 和原文用同一个位置和朝向，发光层也会画到。
      */
     private fun drawTranslation(lines: List<String>, elapsedMs: Long, revealMs: Long, alphaMul: Float, top: Float, scale: Float) {
@@ -858,7 +856,7 @@ class LyricsModule : Module() {
         pen.scale(scale, scale)
         if (smooth) pen.beginSmooth()
         if (!animate && !wig) {
-            // 默认：整行一起淡入
+            // 逐字出现和抖动都关掉：整行一起淡入
             var a = ((elapsedMs - 120L) / 260f).coerceIn(0f, 1f)
             a = a * a * (3f - 2f * a)
             val alpha = a * alphaMul * 0.85f
@@ -1105,7 +1103,7 @@ class LyricsModule : Module() {
         fading.forEach { follow(it) }
     }
 
-    private fun drawWorld(partialTicks: Float, songNow: Long, lyrics: Lyrics?, beat: Float) {
+    private fun drawWorld(songNow: Long) {
         val world = DangoClient.gfx.world
         world.begin()
 
@@ -1162,12 +1160,6 @@ class LyricsModule : Module() {
         }
     }
 
-    /**
-     * 左上角：
-     *   [封面]  ♪ 歌名
-     *           歌手
-     *           [时钟来源 进度]  歌词来源
-     */
     /** 歌曲卡片 HUD 正在显示内置播放器的歌时，就不再画左上角的信息，免得重复 */
     private fun songCardCovers(): Boolean = try {
         DangoMusic.instance.moduleManager.get(SongCardModule::class.java).showing
@@ -1175,7 +1167,12 @@ class LyricsModule : Module() {
         false
     }
 
-    private fun drawNowPlaying(s: NowPlaying, lyrics: Lyrics?) {
+    /**
+     * 左上角：
+     *   [封面]  ♪ 歌名
+     *           歌手
+     */
+    private fun drawNowPlaying(s: NowPlaying) {
         val hud = DangoClient.gfx.hud
         hud.begin()
         val x = 6

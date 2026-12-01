@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets
 class LyricWord(val startMs: Long, val durMs: Long, val text: String)
 
 /**
- * @param words 网易云逐字歌词（yrc）里这一句的每个字 / 词的时间；普通 LRC 歌词为 null
+ * @param words 逐字歌词（网易云 yrc、QQ 音乐 QRC、酷狗 KRC）里这一句的每个字 / 词的时间；普通 LRC 歌词为 null
  * @param translation 这一句的翻译（音乐平台提供的，没有就是 null）
  */
 class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord>? = null, val translation: String? = null)
@@ -179,7 +179,7 @@ object LyricSplit {
     }
 }
 
-/** 按网易云歌曲 ID 取歌词（逐字 yrc 优先，没有就用普通 LRC） */
+/** 按网易云歌曲 ID 取歌词（逐字 yrc 优先，没有就用普通 LRC）；LRC 解析、配翻译、识别制作人员名单是各音源共用的 */
 object LyricsProvider {
 
     private const val UA =

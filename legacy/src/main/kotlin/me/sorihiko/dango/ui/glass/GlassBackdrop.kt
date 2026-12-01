@@ -5,7 +5,6 @@ import me.sorihiko.dango.legacy.mc
 import me.sorihiko.dango.lyrics.PostFx
 import me.sorihiko.dango.shader.impls.QuadShader
 import me.sorihiko.dango.shader.impls.ui.GlassBlurShader
-import me.sorihiko.dango.utils.render.RenderTarget
 
 import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL12
@@ -129,19 +128,10 @@ class GlassBackdrop {
     }
 
     private fun fullscreenQuad() = PostFx.quad()
-
-    fun delete() {
-        if (captureTexture != -1) GL11.glDeleteTextures(captureTexture)
-        captureTexture = -1
-        listOf(half, softA, softB, frostA, frostB).forEach { it.delete() }
-        width = 0
-        height = 0
-        ready = false
-    }
 }
 
 /**
- * 线性过滤 + 边缘钳制的颜色 FBO（RenderTarget 是 NEAREST，不适合降采样）。
+ * 线性过滤 + 边缘钳制的颜色 FBO。
  * [internalFormat] 默认 8 位；玻璃字的模糊金字塔用半精度浮点，光晕和法线没有色带。
  */
 class GlassTarget(private val internalFormat: Int = GL11.GL_RGBA8) {

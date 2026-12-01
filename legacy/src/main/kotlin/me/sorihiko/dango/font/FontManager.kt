@@ -10,10 +10,6 @@ class FontManager : Service {
         }
     }
 
-    override fun unload() {
-
-    }
-
     fun register(item: String) {
         fonts.add(UiFont(item, 64f))
     }

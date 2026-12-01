@@ -47,8 +47,6 @@ abstract class GlShader(
         return emptyArray()
     }
 
-    fun getProgramID(): Int = programId
-
     private var previous = 0
 
     fun bind() {

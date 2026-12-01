@@ -18,8 +18,7 @@ public class EventManager {
     public void addListener(Listener listener) {
         for (Method method : listener.getClass().getDeclaredMethods()) {
             method.setAccessible(true);
-            EventHandler config = method.getAnnotation(EventHandler.class);
-            if (config == null) continue;
+            if (method.getAnnotation(EventHandler.class) == null) continue;
 
             Parameter[] parameters = method.getParameters();
             if (parameters.length != 1) {
@@ -40,10 +39,7 @@ public class EventManager {
                         .bindTo(listener);
                 List<ListenerHook> hooks = listenerStore
                         .computeIfAbsent(eventClazz, k -> new ArrayList<>());
-                hooks.add(new ListenerHook(handle, config));
-                hooks.sort((a, b) ->
-                        Integer.compare(b.config.priority(), a.config.priority())
-                );
+                hooks.add(new ListenerHook(handle));
             } catch (IllegalAccessException e) {
                 DangoLogger.warn("Failed to create MethodHandle for method: {} -> {}", method.getName(), e.getMessage());
             }
@@ -58,22 +54,15 @@ public class EventManager {
         }
 
         for (ListenerHook listenerHook : list) {
-            if (event instanceof CancellableEvent
-                    && ((CancellableEvent) event).isCancelled()
-                    && listenerHook.config.ignoreCanceled()) {
-                continue;
-            }
             listenerHook.call(event);
         }
     }
 
     private static class ListenerHook {
         public MethodHandle method;
-        public EventHandler config;
 
-        public ListenerHook(MethodHandle method, EventHandler config) {
+        public ListenerHook(MethodHandle method) {
             this.method = method;
-            this.config = config;
         }
 
         public void call(Event event) {

@@ -40,13 +40,6 @@ object ModernDango {
     }
 
     /**
-     * 世界画完（手和 HUD 之前）。
-     *
-     * 镜头转向自己按镜头算，不用加载器事件给的矩阵：Fabric 和 Forge 给的矩阵不一样
-     * （Forge 那边会让歌词左右反过来），自己算两边结果一致，和原版画实体用的完全相同。
-     * 画的期间把原版的视图矩阵设成单位矩阵，镜头转向只算这一次。
-     */
-    /**
      * 原版画世界前把投影矩阵（含视角摇晃）交给显卡的那一刻，mixin 把它抄一份过来。
      * 有了这份就不用每帧再从显存读回来（读显存要等显卡把手上的活干完，会掉帧）
      */
@@ -55,6 +48,13 @@ object ModernDango {
         McCompat.captureWorldProjection(projection)
     }
 
+    /**
+     * 世界画完（手和 HUD 之前）。
+     *
+     * 镜头转向自己按镜头算，不用加载器事件给的矩阵：Fabric 和 Forge 给的矩阵不一样
+     * （Forge 那边会让歌词左右反过来），自己算两边结果一致，和原版画实体用的完全相同。
+     * 画的期间把原版的视图矩阵设成单位矩阵，镜头转向只算这一次。
+     */
     @JvmStatic
     fun worldRenderEnd() {
         if (!started || !McCompat.glAvailable) return
@@ -67,9 +67,8 @@ object ModernDango {
         McCompat.beginWorld()
         McCompat.pushIdentityModelView()
         try {
-            // partialTicks 目前没有地方用到，各版本拿它的写法又不一样，就不传了
-            DangoMusic.callEvent(WorldRenderEndEvent(0f))
-            // 1.21.11 / 26.x 的界面是先收集、最后统一画：HUD 先在这里画到自己的贴图上，原版画完暗角时再交出去
+            DangoMusic.callEvent(WorldRenderEndEvent)
+            // 26.x 的界面是先收集、最后统一画：HUD 先在这里画到自己的贴图上，原版画完暗角时再交出去（其他版本这一步是空的）
             McCompat.renderHudLayer { DangoMusic.callEvent(HudRenderEvent) }
         } finally {
             Imm.flush()

@@ -42,7 +42,7 @@ object ServerTransport : PartyTransport {
     override val route: PartyTransport.Route get() = PartyTransport.Route.DIRECT
 
     /**
-     * 当前服务器能不能用来同步：没试过（或者上次没成功、过了一会儿）就打个招呼，最多等 [TIMEOUT_MS]。
+     * 当前服务器能不能用来同步：没试过（或者上次没成功、过了一会儿）就打个招呼，最多等 [HELLO_TIMEOUT_MS]。
      * 会卡住调用的线程，不要在渲染线程调
      */
     fun ready(): Boolean {

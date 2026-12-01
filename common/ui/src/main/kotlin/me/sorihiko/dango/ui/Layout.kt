@@ -1,50 +1,6 @@
 package me.sorihiko.dango.ui
 
-import kotlin.math.sqrt
-
-data class Size(val width: Float, val height: Float) {
-    companion object {
-        val ZERO = Size(0f, 0f)
-    }
-
-    fun expand(width: Float, height: Float): Size {
-        return Size(this.width + width, this.height + height)
-    }
-
-    fun distance(other: Size): Float {
-        val dw = width - other.width
-        val dh = height - other.height
-        return sqrt(dw * dw + dh * dh)
-    }
-}
-
-data class SizeSpec(val value: Float, val type: Type) {
-    companion object {
-        fun px(value: Int): SizeSpec {
-            return SizeSpec(value.toFloat(), Type.PX)
-        }
-
-        fun auto(): SizeSpec {
-            return SizeSpec(0f, Type.AUTO)
-        }
-
-        fun percent(value: Float): SizeSpec {
-            return SizeSpec(value, Type.PERCENTAGE)
-        }
-    }
-
-    fun toValue(parentSize: Float): Float {
-        return when (type) {
-            Type.PX -> value
-            Type.PERCENTAGE -> parentSize * value
-            Type.AUTO -> parentSize
-        }
-    }
-
-    enum class Type {
-        AUTO, PX, PERCENTAGE
-    }
-}
+data class Size(val width: Float, val height: Float)
 
 data class LayoutBounds(
     val x: Float = 0f,
@@ -52,8 +8,6 @@ data class LayoutBounds(
     val width: Float = 0f,
     val height: Float = 0f
 ) {
-    val left: Float get() = x
-    val top: Float get() = y
     val right: Float get() = x + width
     val bottom: Float get() = y + height
 

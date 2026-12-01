@@ -132,12 +132,6 @@ object LegacyPlatform : Platform {
             return PlayerPose(p.posX, p.posY + p.getEyeHeight(), p.posZ, p.rotationYaw, p.rotationPitch)
         }
 
-    override fun showChatMessage(message: String, copyText: String, copyHint: String): Boolean {
-        val player = mc.thePlayer ?: return false
-        player.addChatMessage(LegacyChatCopy.message(message, copyText, copyHint))
-        return true
-    }
-
     override fun openMusicScreen() {
         mc.displayGuiScreen(LegacyMusicScreen(mc.currentScreen))
     }

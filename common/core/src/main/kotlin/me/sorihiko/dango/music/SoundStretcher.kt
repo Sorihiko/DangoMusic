@@ -20,9 +20,6 @@ class SoundStretcher(private val channels: Int, rate: Int) {
     @Volatile var speed = 1f
     @Volatile var pitch = 1f
 
-    /** 两个都是 1 时直接原样返回，不占 CPU 也不加延迟 */
-    val bypass: Boolean get() = abs(speed - 1f) < 0.001f && abs(pitch - 1f) < 0.001f
-
     // ---------------------------------------------------------------- WSOLA
 
     private val seq = (rate * 0.040).toInt().coerceAtLeast(64) and 1.inv()   // 每段长度（偶数）

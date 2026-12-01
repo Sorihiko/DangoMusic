@@ -294,7 +294,7 @@ internal object VanillaTextBatch {
 // ---------------------------------------------------------------- 世界里的歌词
 
 object ModernWorld : WorldView {
-    /** 世界渲染结束时的模型矩阵（含镜头转向），由 Fabric 事件每帧设好 */
+    /** 世界渲染结束时的模型矩阵（含镜头转向），由 [ModernDango.worldRenderEnd] 每帧按镜头角度算好 */
     internal val basePose = Matrix4f()
 
     private val camera get() = McCompat.cameraPosition()

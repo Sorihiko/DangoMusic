@@ -1,7 +1,6 @@
 package me.sorihiko.dango.legacy
 
 import me.sorihiko.dango.DangoClient
-import me.sorihiko.dango.DangoMusic
 import me.sorihiko.dango.font.FontManager
 import me.sorihiko.dango.font.UiFont
 import me.sorihiko.dango.shader.ShaderManager
@@ -19,7 +18,7 @@ lateinit var mc: Minecraft
 
 /** 1.8.9 平台层自己的 GL 资源：着色器和菜单字体（第一次游戏 tick 时初始化） */
 object LegacyGl {
-    val shaderManager by lazy { ShaderManager(DangoMusic.instance.eventManager) }
+    val shaderManager by lazy { ShaderManager() }
     val fontManager = FontManager()
 
     private val fontCache = mutableMapOf<String, UiFont>()
