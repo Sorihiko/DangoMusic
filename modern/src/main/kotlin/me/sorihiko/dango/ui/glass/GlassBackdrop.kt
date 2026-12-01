@@ -1,8 +1,8 @@
 package me.sorihiko.dango.ui.glass
 
+import me.sorihiko.dango.lyrics.PostFx
 import me.sorihiko.dango.modern.Gl
 import me.sorihiko.dango.modern.GlState
-import me.sorihiko.dango.modern.Imm
 import me.sorihiko.dango.modern.ModernGl
 import me.sorihiko.dango.shader.impls.QuadShader
 import me.sorihiko.dango.shader.impls.ui.GlassBlurShader
@@ -135,14 +135,7 @@ class GlassBackdrop {
         }
     }
 
-    private fun fullscreenQuad() {
-        Imm.begin()
-        Imm.tex(0f, 0f); Imm.vertex(-1f, -1f)
-        Imm.tex(1f, 0f); Imm.vertex(1f, -1f)
-        Imm.tex(1f, 1f); Imm.vertex(1f, 1f)
-        Imm.tex(0f, 1f); Imm.vertex(-1f, 1f)
-        Imm.end()
-    }
+    private fun fullscreenQuad() = PostFx.quad()
 
     fun delete() {
         if (captureTexture != -1) Gl.deleteTexture(captureTexture)

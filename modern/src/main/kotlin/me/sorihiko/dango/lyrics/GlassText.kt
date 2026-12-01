@@ -16,12 +16,10 @@ import net.minecraft.client.Minecraft
 import org.joml.Matrix4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL11
-import org.lwjgl.opengl.GL12
 import org.lwjgl.opengl.GL13
 import org.lwjgl.opengl.GL20
 import org.lwjgl.opengl.GL30
 
-import java.nio.ByteBuffer
 import kotlin.math.max
 
 /**
@@ -44,35 +42,6 @@ class GlassText : GlassTextPass {
         const val LEVELS = 6
         /** 镜头到屏幕的距离 = 窗口高度 × 这个数；越大透视越弱（1.6 ≈ 35° 视角） */
         const val FOCAL = 1.6f
-        const val GL_RGBA16F = 0x881A
-
-        const val VERT = """
-#version 150
-in vec2 a_Pos;
-in vec2 a_UV;
-out vec2 v_UV;
-void main() {
-    v_UV = a_UV;
-    gl_Position = vec4(a_Pos, 0.0, 1.0);
-}
-"""
-
-        const val DOWN = """
-#version 150
-in vec2 v_UV;
-out vec4 fragColor;
-uniform sampler2D tex;
-uniform vec2 texel;
-void main() {
-    vec2 uv = v_UV;
-    vec4 c = texture(tex, uv) * 4.0;
-    c += texture(tex, uv - texel);
-    c += texture(tex, uv + texel);
-    c += texture(tex, uv + vec2(texel.x, -texel.y));
-    c += texture(tex, uv + vec2(-texel.x, texel.y));
-    fragColor = c / 8.0;
-}
-"""
 
         const val COPY = """
 #version 150
@@ -81,27 +50,6 @@ out vec4 fragColor;
 uniform sampler2D tex;
 void main() {
     fragColor = texture(tex, v_UV);
-}
-"""
-
-        const val UP = """
-#version 150
-in vec2 v_UV;
-out vec4 fragColor;
-uniform sampler2D tex;
-uniform vec2 texel;
-uniform float intensity;
-void main() {
-    vec2 uv = v_UV;
-    vec4 s = texture(tex, uv + vec2(-2.0 * texel.x, 0.0));
-    s += texture(tex, uv + vec2(2.0 * texel.x, 0.0));
-    s += texture(tex, uv + vec2(0.0, -2.0 * texel.y));
-    s += texture(tex, uv + vec2(0.0, 2.0 * texel.y));
-    s += texture(tex, uv + vec2(-texel.x, texel.y)) * 2.0;
-    s += texture(tex, uv + vec2(texel.x, texel.y)) * 2.0;
-    s += texture(tex, uv + vec2(texel.x, -texel.y)) * 2.0;
-    s += texture(tex, uv + vec2(-texel.x, -texel.y)) * 2.0;
-    fragColor = s / 12.0 * intensity;
 }
 """
 
@@ -212,42 +160,15 @@ void main() {
 
     // ---------------------------------------------------------------- 初始化
 
-    private fun compile(type: Int, src: String): Int {
-        val id = GL20.glCreateShader(type)
-        GL20.glShaderSource(id, src)
-        GL20.glCompileShader(id)
-        if (GL20.glGetShaderi(id, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            val log = GL20.glGetShaderInfoLog(id, 4096)
-            GL20.glDeleteShader(id)
-            error("Glass text shader compile failed: $log")
-        }
-        return id
-    }
-
-    private fun program(frag: String): Int {
-        val vs = compile(GL20.GL_VERTEX_SHADER, VERT)
-        val fs = compile(GL20.GL_FRAGMENT_SHADER, frag)
-        val p = GL20.glCreateProgram()
-        GL20.glAttachShader(p, vs)
-        GL20.glAttachShader(p, fs)
-        GL20.glBindAttribLocation(p, Imm.ATTR_POS, "a_Pos")
-        GL20.glBindAttribLocation(p, Imm.ATTR_UV, "a_UV")
-        GL20.glLinkProgram(p)
-        GL20.glDeleteShader(vs)
-        GL20.glDeleteShader(fs)
-        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            error("Glass text shader link failed: " + GL20.glGetProgramInfoLog(p, 4096))
-        }
-        return p
-    }
+    private fun program(frag: String): Int = PostFx.program("Glass text", frag)
 
     private fun usable(): Boolean {
         if (failed) return false
         if (progComp != 0) return true
         return try {
-            progDown = program(DOWN)
+            progDown = program(PostFx.DOWN)
             progCopy = program(COPY)
-            progUp = program(UP)
+            progUp = program(PostFx.UP)
             progComp = program(COMPOSITE)
             true
         } catch (e: Throwable) {
@@ -260,35 +181,6 @@ void main() {
     private fun disable(reason: Throwable) {
         if (!failed) DangoLogger.warn("Glass text disabled after error: {}", reason.toString())
         failed = true
-    }
-
-    private fun newTexture(w: Int, h: Int, hdr: Boolean): Int {
-        val id = Gl.genTexture()
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR)
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR)
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE)
-        GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE)
-        Gl.withDefaultUnpack {
-            GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, if (hdr) GL_RGBA16F else GL11.GL_RGBA8, w, h, 0,
-                GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, null as ByteBuffer?)
-        }
-        return id
-    }
-
-    private fun newFbo(tex: Int): Int {
-        val prevDraw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-        val prevRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-        val fbo = GL30.glGenFramebuffers()
-        GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo)
-        GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0, GL11.GL_TEXTURE_2D, tex, 0)
-        restoreFramebuffers(prevDraw, prevRead)
-        return fbo
-    }
-
-    /** 读、写分开恢复：光影可能读一个、写另一个（和 DeepGlow 一样） */
-    private fun restoreFramebuffers(draw: Int, read: Int) {
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw)
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read)
     }
 
     private fun release() {
@@ -315,8 +207,8 @@ void main() {
         release()
         width = w
         height = h
-        maskTex = newTexture(w, h, false)
-        maskFbo = newFbo(maskTex)
+        maskTex = PostFx.newTexture(w, h, false)
+        maskFbo = PostFx.newFbo(maskTex)
         var lw = w
         var lh = h
         for (i in 0 until LEVELS) {
@@ -324,11 +216,11 @@ void main() {
             lh = max(1, lh / 2)
             levelW[i] = lw
             levelH[i] = lh
-            downTex[i] = newTexture(lw, lh, true)
-            downFbo[i] = newFbo(downTex[i])
+            downTex[i] = PostFx.newTexture(lw, lh, true)
+            downFbo[i] = PostFx.newFbo(downTex[i])
             if (i < LEVELS - 1) {
-                upTex[i] = newTexture(lw, lh, true)
-                upFbo[i] = newFbo(upTex[i])
+                upTex[i] = PostFx.newTexture(lw, lh, true)
+                upFbo[i] = PostFx.newFbo(upTex[i])
             }
         }
     }
@@ -370,7 +262,7 @@ void main() {
                 mode = 1
             } catch (t: Throwable) {
                 disable(t)
-                restoreFramebuffers(savedFbo, savedReadFbo)
+                PostFx.restoreFramebuffers(savedFbo, savedReadFbo)
                 restoreViewport()
             }
         }
@@ -441,7 +333,7 @@ void main() {
             disable(t)
         } finally {
             Imm.flush()
-            if (m == 1) restoreFramebuffers(savedFbo, savedReadFbo)
+            if (m == 1) PostFx.restoreFramebuffers(savedFbo, savedReadFbo)
             restoreViewport()
             state?.restore()
             state = null
@@ -464,7 +356,7 @@ void main() {
         // 但读回的画面晚两帧左右，直接透出清晰的画面转视角时会拖影，所以只用模糊过的那张（磨砂玻璃，见下面的 frost）
         val solid = s.solid
         if (!solid) {
-            restoreFramebuffers(savedFbo, savedReadFbo)
+            PostFx.restoreFramebuffers(savedFbo, savedReadFbo)
             restoreViewport()
             backdrop.capture()
         }
@@ -492,7 +384,7 @@ void main() {
                 GL11.glViewport(0, 0, levelW[i], levelH[i])
                 Gl.bindTexture(srcTex)
                 GL20.glUniform2f(loc(progDown, "texel"), 1f / srcW, 1f / srcH)
-                quad()
+                PostFx.quad()
                 srcTex = downTex[i]
                 srcW = levelW[i]
                 srcH = levelH[i]
@@ -506,7 +398,7 @@ void main() {
                 GL20.glUseProgram(progCopy)
                 GL20.glUniform1i(loc(progCopy, "tex"), 0)
                 Gl.bindTexture(downTex[i])
-                quad()
+                PostFx.quad()
 
                 val fromTex = if (i == LEVELS - 2) downTex[LEVELS - 1] else upTex[i + 1]
                 Gl.blend(true)
@@ -516,11 +408,11 @@ void main() {
                 GL20.glUniform2f(loc(progUp, "texel"), 1f / levelW[i + 1], 1f / levelH[i + 1])
                 GL20.glUniform1f(loc(progUp, "intensity"), 0.8f)
                 Gl.bindTexture(fromTex)
-                quad()
+                PostFx.quad()
             }
 
             // 合成到原来的画面上
-            restoreFramebuffers(savedFbo, savedReadFbo)
+            PostFx.restoreFramebuffers(savedFbo, savedReadFbo)
             restoreViewport()
             val p = progComp
             GL20.glUseProgram(p)
@@ -556,7 +448,7 @@ void main() {
             // 不然这一层贴到屏幕上时字会被当成透明的、叠加成两倍亮
             if (premultiplied) Gl.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA)
             else Gl.blendFunc(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE)
-            quad()
+            PostFx.quad()
         } finally {
             Imm.flush()
             for (i in 1 until savedUnits.size) bindUnit(i, savedUnits[i])
@@ -571,14 +463,5 @@ void main() {
     private fun bindUnit(unit: Int, tex: Int) {
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit)
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex)
-    }
-
-    private fun quad() {
-        Imm.begin()
-        Imm.tex(0f, 0f); Imm.vertex(-1f, -1f)
-        Imm.tex(1f, 0f); Imm.vertex(1f, -1f)
-        Imm.tex(1f, 1f); Imm.vertex(1f, 1f)
-        Imm.tex(0f, 1f); Imm.vertex(-1f, 1f)
-        Imm.end()
     }
 }

@@ -40,53 +40,11 @@ class GlassText : GlassTextPass {
         /** 镜头到屏幕的距离 = 窗口高度 × 这个数；越大透视越弱（1.6 ≈ 35° 视角） */
         const val FOCAL = 1.6f
 
-        const val VERT = """
-#version 120
-void main() {
-    gl_TexCoord[0] = gl_MultiTexCoord0;
-    gl_Position = gl_Vertex;
-}
-"""
-
-        const val DOWN = """
-#version 120
-uniform sampler2D tex;
-uniform vec2 texel;
-void main() {
-    vec2 uv = gl_TexCoord[0].xy;
-    vec4 c = texture2D(tex, uv) * 4.0;
-    c += texture2D(tex, uv - texel);
-    c += texture2D(tex, uv + texel);
-    c += texture2D(tex, uv + vec2(texel.x, -texel.y));
-    c += texture2D(tex, uv + vec2(-texel.x, texel.y));
-    gl_FragColor = c / 8.0;
-}
-"""
-
         const val COPY = """
 #version 120
 uniform sampler2D tex;
 void main() {
     gl_FragColor = texture2D(tex, gl_TexCoord[0].xy);
-}
-"""
-
-        const val UP = """
-#version 120
-uniform sampler2D tex;
-uniform vec2 texel;
-uniform float intensity;
-void main() {
-    vec2 uv = gl_TexCoord[0].xy;
-    vec4 s = texture2D(tex, uv + vec2(-2.0 * texel.x, 0.0));
-    s += texture2D(tex, uv + vec2(2.0 * texel.x, 0.0));
-    s += texture2D(tex, uv + vec2(0.0, -2.0 * texel.y));
-    s += texture2D(tex, uv + vec2(0.0, 2.0 * texel.y));
-    s += texture2D(tex, uv + vec2(-texel.x, texel.y)) * 2.0;
-    s += texture2D(tex, uv + vec2(texel.x, texel.y)) * 2.0;
-    s += texture2D(tex, uv + vec2(texel.x, -texel.y)) * 2.0;
-    s += texture2D(tex, uv + vec2(-texel.x, -texel.y)) * 2.0;
-    gl_FragColor = s / 12.0 * intensity;
 }
 """
 
@@ -181,36 +139,7 @@ void main() {
 
     // ---------------------------------------------------------------- 初始化
 
-    private fun compile(type: Int, src: String): Int {
-        val id = GL20.glCreateShader(type)
-        // 和 DeepGlow 一样走 UTF-8 字节缓冲（LWJGL 2 的字符串重载会弄坏非 ASCII 字符）
-        val bytes = src.toByteArray(Charsets.UTF_8)
-        val source = BufferUtils.createByteBuffer(bytes.size)
-        source.put(bytes).flip()
-        GL20.glShaderSource(id, source)
-        GL20.glCompileShader(id)
-        if (GL20.glGetShaderi(id, GL20.GL_COMPILE_STATUS) == GL11.GL_FALSE) {
-            val log = GL20.glGetShaderInfoLog(id, 4096)
-            GL20.glDeleteShader(id)
-            error("Glass text shader compile failed: $log")
-        }
-        return id
-    }
-
-    private fun program(frag: String): Int {
-        val vs = compile(GL20.GL_VERTEX_SHADER, VERT)
-        val fs = compile(GL20.GL_FRAGMENT_SHADER, frag)
-        val p = GL20.glCreateProgram()
-        GL20.glAttachShader(p, vs)
-        GL20.glAttachShader(p, fs)
-        GL20.glLinkProgram(p)
-        GL20.glDeleteShader(vs)
-        GL20.glDeleteShader(fs)
-        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            error("Glass text shader link failed: " + GL20.glGetProgramInfoLog(p, 4096))
-        }
-        return p
-    }
+    private fun program(frag: String): Int = PostFx.program(frag, "Glass text")
 
     /** 能不能做玻璃：要 GL 3.0 的帧缓冲（液态玻璃本身也要），着色器要编译得过 */
     private fun usable(): Boolean {
@@ -222,9 +151,9 @@ void main() {
         }
         if (progComp != 0) return true
         return try {
-            progDown = program(DOWN)
+            progDown = program(PostFx.DOWN)
             progCopy = program(COPY)
-            progUp = program(UP)
+            progUp = program(PostFx.UP)
             progComp = program(COMPOSITE)
             true
         } catch (e: Throwable) {
@@ -433,7 +362,7 @@ void main() {
                 down[i].bind()
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, src.texture)
                 GL20.glUniform2f(texelDown, 1f / src.width, 1f / src.height)
-                quad()
+                PostFx.quad()
                 src = down[i]
             }
 
@@ -444,7 +373,7 @@ void main() {
                 GL20.glUseProgram(progCopy)
                 GL20.glUniform1i(loc(progCopy, "tex"), 0)
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, down[i].texture)
-                quad()
+                PostFx.quad()
 
                 val from = if (i == LEVELS - 2) down[LEVELS - 1] else up[i + 1]
                 GL11.glEnable(GL11.GL_BLEND)
@@ -454,7 +383,7 @@ void main() {
                 GL20.glUniform2f(loc(progUp, "texel"), 1f / from.width, 1f / from.height)
                 GL20.glUniform1f(loc(progUp, "intensity"), 0.8f)
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, from.texture)
-                quad()
+                PostFx.quad()
             }
 
             // 合成到原来的画面上
@@ -490,7 +419,7 @@ void main() {
             GL11.glEnable(GL11.GL_BLEND)
             // 颜色是预乘的；目标的 alpha 不动
             GL14.glBlendFuncSeparate(GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ZERO, GL11.GL_ONE)
-            quad()
+            PostFx.quad()
         } finally {
             for (i in 1 until savedUnits.size) bindUnit(i, savedUnits[i])
             GL13.glActiveTexture(GL13.GL_TEXTURE0)
@@ -507,14 +436,5 @@ void main() {
     private fun bindUnit(unit: Int, tex: Int) {
         GL13.glActiveTexture(GL13.GL_TEXTURE0 + unit)
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, tex)
-    }
-
-    private fun quad() {
-        GL11.glBegin(GL11.GL_QUADS)
-        GL11.glTexCoord2f(0f, 0f); GL11.glVertex2f(-1f, -1f)
-        GL11.glTexCoord2f(1f, 0f); GL11.glVertex2f(1f, -1f)
-        GL11.glTexCoord2f(1f, 1f); GL11.glVertex2f(1f, 1f)
-        GL11.glTexCoord2f(0f, 1f); GL11.glVertex2f(-1f, 1f)
-        GL11.glEnd()
     }
 }
