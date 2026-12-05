@@ -28,7 +28,7 @@
 - **一起听歌**：分享房间码，所有人同步到同一首歌、同一秒；局域网 / 内网穿透联机时直接经房主的游戏同步，不用 Firebase、不用代理；不在同一个服务器、不是同一个 MC 版本也能经 Firebase 一起听
 - 设置都在播放器侧栏的 ⚙ 里，可以绑定快捷键
 
-更新内容见 [1.7.6 更新日志](docs/CHANGELOG-1.7.6.md)。
+更新内容见 [1.8.0 更新日志](docs/CHANGELOG-1.8.0.md)。
 
 ## 安装
 
@@ -140,7 +140,5 @@
 使用各音乐平台的非官方接口，仅供个人学习交流，歌曲版权归各平台和版权方所有。
 
 第三方：[Inter](https://github.com/rsms/inter)（OFL 1.1）、[JLayer](https://central.sonatype.com/artifact/javazoom/jlayer/1.0.1)（LGPL）、[JOrbis / Jogg](https://github.com/ymnk/jorbis)（LGPL 2.0+）、[ZXing](https://github.com/zxing/zxing)（Apache 2.0）、Kotlin 标准库（Apache 2.0）。
-
-界面参考：播放器排版参考 [MuoniumPlayer](https://github.com/zihe114514/MuoniumPlayer-multiversion)；歌手页布局参考 [SoundCloud-Desktop](https://github.com/zxcloli666/SoundCloud-Desktop)。
 
 许可证：[GPL-3.0](LICENSE)
