@@ -9,10 +9,10 @@ import me.sorihiko.dango.gfx.TextCanvas
 import me.sorihiko.dango.lyrics.LyricLine
 import me.sorihiko.dango.ui.LayoutBounds
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.tan
 import kotlin.math.tanh
 
@@ -75,8 +75,16 @@ internal class SideLyrics {
     private var glowG = 0.65f
     private var glowB = 0.76f
 
-    /** 截断结果缓存（文字、字号、宽度都不变时不用每帧重新量） */
+    /** 截断 / 折行结果缓存（文字、字号、宽度都不变时不用每帧重新量；换歌时清空） */
     private val trimCache = HashMap<String, String>()
+    private val wrapCache = HashMap<String, List<String>>()
+
+    /**
+     * 每行（第 0 行是歌名）中心的累计位置：长句折成几行时那一行更高，后面的行跟着往下排。
+     * 歌词、翻译开关、宽度不变时不重算
+     */
+    private var centers = FloatArray(0)
+    private var centersKey = ""
 
     // ---- 惯性（见 updateSway）
     private var swayYaw = Float.NaN
@@ -136,7 +144,10 @@ internal class SideLyrics {
             // 换歌、拖进度：直接到位，不从头滚过来
             scroll = target
             scrollV = 0f
-            if (f.key != lastKey) trimCache.clear()
+            if (f.key != lastKey) {
+                trimCache.clear()
+                wrapCache.clear()
+            }
             lastKey = f.key
         } else {
             // 略带回弹的弹簧，换行时整列平滑上移
@@ -212,8 +223,9 @@ internal class SideLyrics {
             tc.push()
             try {
                 tc.scale(k, k)
-                drawGuide(pass, f, area, center, rowH)
-                drawRows(f, s, area, center, rowH)
+                val c = layoutRows(f, s, area.width, rowH)
+                drawGuide(pass, f, area, center, rowH, c)
+                drawRows(f, s, area, center, rowH, c)
             } finally {
                 tc.pop()
             }
@@ -222,59 +234,108 @@ internal class SideLyrics {
         }
     }
 
-    private fun drawRows(f: Frame, s: Settings, area: LayoutBounds, center: Float, rowH: Float) {
-        val currentSize = 21f
-        val otherSize = 15f
-        val translationSize = 11f
+    private fun drawRows(f: Frame, s: Settings, area: LayoutBounds, center: Float, rowH: Float, c: FloatArray) {
         val rows = f.lines.size
         val half = VISIBLE_ROWS / 2f
-        val first = floor(scroll - half - 1f).toInt().coerceAtLeast(0)
-        val lastRow = ceil(scroll + half + 1f).toInt().coerceAtMost(rows)
         val other = OTHER_LINES
         val otherLit = 0.25f + 0.5f * other
+        val now = centerAt(c, scroll)
+        // 从当前位置往上、往下各画到看不见为止（长句折成几行更高，一屏放下的句数会少一点）
+        val reach = area.height / 2f + rowH * 2f
+        val cur = scroll.roundToInt().coerceIn(0, rows)
+        var first = cur
+        while (first > 0 && now - c[first] < reach) first--
+        var lastRow = cur
+        while (lastRow < rows && c[lastRow] - now < reach) lastRow++
         for (r in first..lastRow) {
-            val d = r - scroll
-            val dist = abs(d)
-            // 越靠边越淡，最外一行几乎透明：没有硬边
+            val off = c[r] - now
+            val cy = center + off
+            // 越靠边越淡，最外一行几乎透明：没有硬边（按离中间多远算，单位是一个单行的高度）
+            val dist = abs(off) / rowH
             val edge = ((half + 0.35f - dist) / 1.6f).coerceIn(0f, 1f)
             val fade = edge * edge * (3f - 2f * edge)
             if (fade <= 0.01f) continue
-            // 0..1：离中间越近越接近"当前行"的样子（滚动时连续变化）
-            val emph = (1f - dist).coerceIn(0f, 1f)
-            val cy = center + d * rowH
+            // 0..1：离当前这句越近越接近"当前行"的样子（按第几句算，滚动时连续变化）
+            val emph = (1f - abs(r - scroll)).coerceIn(0f, 1f)
             if (r == 0) {
                 drawHeader(f, area, cy, emph, fade, other)
                 continue
             }
             val line = f.lines[r - 1]
             val tr = if (s.translation) line.translation?.takeIf { it.isNotBlank() } else null
-            val size = otherSize + (currentSize - otherSize) * emph
-            // 按最大字号截断：滚动时字号在变，截出来的字不跟着跳
-            val text = trim(line.text, area.width, currentSize)
+            val size = OTHER_SIZE + (CURRENT_SIZE - OTHER_SIZE) * emph
+            // 太长的句子折成几行（最多 MAX_LINES 行，还放不下才在最后一行末尾截成 "..."）。
+            // 按最大字号折：滚动时字号在变，折出来的行不跟着跳
+            val texts = wrap(line.text, area.width, CURRENT_SIZE, MAX_LINES)
+            val trs = if (tr != null) wrap(tr, area.width, TRANSLATION_SIZE, MAX_TRANSLATION_LINES) else emptyList()
+            val adv = size * LINE_GAP
+            val mainH = size + (texts.size - 1) * adv
+            val trAdv = TRANSLATION_SIZE * LINE_GAP
             val gap = 4f
-            val blockH = if (tr != null) size + gap + translationSize else size
+            val blockH = mainH + (if (trs.isNotEmpty()) gap + TRANSLATION_SIZE + (trs.size - 1) * trAdv else 0f)
             val top = cy - blockH / 2f
-            val baseline = top + size * 0.86f
             if (r - 1 == f.index) {
                 val next = f.lines.getOrNull(r)?.timeMs ?: Long.MAX_VALUE
                 var sung = sungCharacters(line, f.positionMs, next)
-                if (text != line.text) {
-                    // 太长被截成 "..." 时，按截断后能看到的字数换算进度，省略号保持暗色
-                    val full = letters(line.text).coerceAtLeast(1)
-                    val shownCount = letters(text.removeSuffix("..."))
-                    sung = (sung * shownCount / full).coerceAtMost(shownCount.toFloat())
+                // 最后一行被截成 "..." 时，按能看到的字数换算进度，省略号保持暗色
+                val full = letters(line.text)
+                // 折行只丢空白：拼回去（去掉空白）和原句不一样，就是最后一行被截了
+                val truncated = texts.joinToString("").filterNot { it.isWhitespace() } != line.text.filterNot { it.isWhitespace() }
+                if (truncated) {
+                    val shown = texts.sumOf { letters(it) } - 3
+                    sung = (sung * shown / full.coerceAtLeast(1)).coerceAtMost(shown.toFloat())
                 }
-                drawLine(text, area, baseline, size, fade, sung, r)
+                // 逐字点亮接着往下一行走：每行拿到的是减掉前面几行字数后的进度
+                var before = 0
+                texts.forEachIndexed { i, t ->
+                    drawLine(t, area, top + size * 0.86f + i * adv, size, fade, sung - before, r)
+                    before += letters(t)
+                }
             } else {
                 // 刚唱完的那行往上滚时慢慢暗下去
                 val lit = otherLit + (0.88f - otherLit) * emph * emph
-                drawLine(text, area, baseline, size, (other + (1f - other) * emph) * fade, null, r, lit)
+                texts.forEachIndexed { i, t ->
+                    drawLine(t, area, top + size * 0.86f + i * adv, size, (other + (1f - other) * emph) * fade, null, r, lit)
+                }
             }
-            if (tr != null) {
-                drawLine(trim(tr, area.width, translationSize), area, top + size + gap + translationSize * 0.86f, translationSize,
+            trs.forEachIndexed { i, t ->
+                drawLine(t, area, top + mainH + gap + TRANSLATION_SIZE * 0.86f + i * trAdv, TRANSLATION_SIZE,
                     (0.35f + 0.4f * emph) * fade * (0.6f + 0.4f * other), null, r, 0.22f + 0.2f * emph)
             }
         }
+    }
+
+    /**
+     * 每行中心的累计位置（第 0 行是歌名，在 0）：一句折成几行、翻译折成两行时，这一句占的高度跟着变高。
+     * 按最大字号算，滚动时不变；歌词、翻译开关、宽度没变就用上次的
+     */
+    private fun layoutRows(f: Frame, s: Settings, width: Float, rowH: Float): FloatArray {
+        val n = f.lines.size + 1
+        val key = "${f.key}|${System.identityHashCode(f.lines)}|$n|${s.translation}|${width.toBits()}|${rowH.toBits()}"
+        if (key == centersKey && centers.size == n) return centers
+        val c = FloatArray(n)
+        var prevH = rowH
+        for (r in 1 until n) {
+            val line = f.lines[r - 1]
+            val main = wrap(line.text, width, CURRENT_SIZE, MAX_LINES).size
+            val tr = if (s.translation) line.translation?.takeIf { it.isNotBlank() } else null
+            val trn = if (tr != null) wrap(tr, width, TRANSLATION_SIZE, MAX_TRANSLATION_LINES).size else 1
+            val h = rowH + (main - 1) * CURRENT_SIZE * LINE_GAP + (trn - 1) * TRANSLATION_SIZE * LINE_GAP
+            c[r] = c[r - 1] + (prevH + h) / 2f
+            prevH = h
+        }
+        centers = c
+        centersKey = key
+        return c
+    }
+
+    /** 滚动位置 [at]（第几行，可以带小数）对应的累计位置 */
+    private fun centerAt(c: FloatArray, at: Float): Float {
+        if (c.isEmpty()) return 0f
+        val a = at.coerceIn(0f, (c.size - 1).toFloat())
+        val i = floor(a).toInt().coerceAtMost(c.size - 1)
+        val j = (i + 1).coerceAtMost(c.size - 1)
+        return c[i] + (c[j] - c[i]) * (a - i)
     }
 
     /** 第 0 行：歌名 + 歌手（第一句之前、或没有歌词时就停在这里） */
@@ -428,7 +489,7 @@ internal class SideLyrics {
     }
 
     /** 引导线：外侧一条两头淡出的细线，当前行的位置有一个亮刻度（跟着滚动走） */
-    private fun drawGuide(pass: GlassTextPass, f: Frame, area: LayoutBounds, center: Float, rowH: Float) {
+    private fun drawGuide(pass: GlassTextPass, f: Frame, area: LayoutBounds, center: Float, rowH: Float, c: FloatArray) {
         val gx = if (alignRight) area.right + 14f else area.x - 14f
         val lw = 1.4f
         val halfH = area.height / 2f
@@ -437,7 +498,7 @@ internal class SideLyrics {
         setColor(0.5f, f.index + 1)
         pass.bar(gx - lw / 2f, area.y, lw, halfH, rgb[0] * line, rgb[1] * line, rgb[2] * line, 0f, 0.5f * a)
         pass.bar(gx - lw / 2f, center, lw, halfH, rgb[0] * line, rgb[1] * line, rgb[2] * line, 0.5f * a, 0f)
-        val cy = center + ((f.index + 1).toFloat() - scroll) * rowH
+        val cy = center + centerAt(c, (f.index + 1).toFloat()) - centerAt(c, scroll)
         if (abs(cy - center) < halfH) {
             val tw = 3f
             val th = rowH * 0.42f
@@ -519,6 +580,48 @@ internal class SideLyrics {
         return out
     }
 
+    /**
+     * 按 [size] 折成每行不超过 [maxW] 的几行，最多 [maxLines] 行；最后一行还放不下就截成 "..."。
+     * 英文按单词断，中日韩文字每个字前后都能断，标点不放到行首；一个词比一整行还宽就硬断。
+     * 空白的句子返回一行空字符串（结果缓存，换歌时清空）
+     */
+    private fun wrap(s: String, maxW: Float, size: Float, maxLines: Int): List<String> {
+        val key = "${size.toBits()}|${maxW.toBits()}|$maxLines|$s"
+        wrapCache[key]?.let { return it }
+        val out = ArrayList<String>()
+        var rest = s.trim()
+        while (rest.isNotEmpty()) {
+            if (out.size >= maxLines - 1 || tc.smoothWidth(rest, size, FONT) <= maxW) {
+                out += trim(rest, maxW, size)
+                break
+            }
+            val cut = breakAt(rest, maxW, size)
+            out += rest.substring(0, cut).trimEnd()
+            rest = rest.substring(cut).trimStart()
+        }
+        if (out.isEmpty()) out += ""
+        if (wrapCache.size > 512) wrapCache.clear()
+        wrapCache[key] = out
+        return out
+    }
+
+    /** [s] 一行放得下的部分在哪断（返回下一行开头的下标，至少一个字） */
+    private fun breakAt(s: String, maxW: Float, size: Float): Int {
+        var w = 0f
+        var lastBreak = -1
+        var i = 0
+        while (i < s.length) {
+            val n = if (Character.isHighSurrogate(s[i]) && i + 1 < s.length) 2 else 1
+            if (i > 0 && s[i] !in NO_BREAK_BEFORE &&
+                (s[i - 1].isWhitespace() || isCjk(s.codePointAt(i)) || isCjk(s.codePointBefore(i)))) lastBreak = i
+            // 和 drawLine 一样逐字量宽度，折出来的行画出来正好不超宽
+            w += tc.smoothWidth(s.substring(i, i + n), size, FONT)
+            if (w > maxW) return if (lastBreak > 0) lastBreak else maxOf(i, n)
+            i += n
+        }
+        return s.length
+    }
+
     private companion object {
         /** 驾驶舱用粗一点的平滑字体 */
         const val FONT = CjkStyle.BOLD
@@ -527,8 +630,26 @@ internal class SideLyrics {
         /** 一行多高（逻辑像素）：只有原文 / 原文下面还有翻译 */
         const val ROW_H = 32f
         const val ROW_H_TRANSLATED = 44f
-        /** 一行最宽多少（逻辑像素），太长的截成 "..." */
+        /** 一行最宽多少（逻辑像素），太长的折行 */
         const val WIDTH = 300f
+        /** 当前行 / 其他行 / 翻译的字号 */
+        const val CURRENT_SIZE = 21f
+        const val OTHER_SIZE = 15f
+        const val TRANSLATION_SIZE = 11f
+        /** 一句最多折成几行、翻译最多几行（再长就在最后一行末尾截成 "..."） */
+        const val MAX_LINES = 3
+        const val MAX_TRANSLATION_LINES = 2
+        /** 折行后的行距（字号的倍数） */
+        const val LINE_GAP = 1.1f
+        /** 这些标点不放到行首 */
+        const val NO_BREAK_BEFORE = ",.!?;:)]}'\"，。、！？；：）】」』》〉…・ー～”’］｝．〕〗〙〛｡｣‥々"
+
+        /** 中日韩文字（每个字前后都能断行） */
+        fun isCjk(cp: Int): Boolean {
+            val sc = Character.UnicodeScript.of(cp)
+            return sc == Character.UnicodeScript.HAN || sc == Character.UnicodeScript.HIRAGANA ||
+                sc == Character.UnicodeScript.KATAKANA || sc == Character.UnicodeScript.HANGUL
+        }
         /** 透视倾斜（度）：外侧靠近、往屏幕中间退远 */
         const val TILT = 18f
         /** 斜体（度） */
