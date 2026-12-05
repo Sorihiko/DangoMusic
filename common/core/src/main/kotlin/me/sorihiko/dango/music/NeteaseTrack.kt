@@ -25,6 +25,8 @@ class NeteaseTrack @JvmOverloads constructor(
     var sourceSongId: Long = 0
     /** 歌手 ID（音源自己的，QQ 是 mid），和 [artists] 一一对应；拿不到的是 ""，点进歌手页时再按名字找 */
     var artistIds: List<String> = emptyList()
+    /** 专辑名（专辑 ID 是 [albumId]）；接口没给就是 "" */
+    var albumName: String = ""
     val key: String get() = "${source.key}:$nativeId" + if (source == MusicSource.KUGOU && cloud) ":cloud" else ""
     companion object {
         /** 解析网易云接口返回的歌曲 JSON（新旧两种字段名都认：artists/ar、duration/dt、album/al） */
@@ -44,10 +46,12 @@ class NeteaseTrack @JvmOverloads constructor(
             val dur = (track.get("duration") ?: track.get("dt"))
                 ?.let { if (it.isJsonNull) 0L else try { it.asLong } catch (_: Exception) { 0L } } ?: str(raw, "songLength").toLongOrNull() ?: 0L
             val album = track.get("album") ?: track.get("al")
-            val cover = if (album != null && album.isJsonObject) {
-                str(album.asJsonObject, "picUrl").ifEmpty { str(album.asJsonObject, "cover") }
-            } else ""
-            return NeteaseTrack(id, name, artists, dur, cover.ifEmpty { str(raw, "cover") }).apply {
+            val al = album?.takeIf { it.isJsonObject }?.asJsonObject
+            val cover = if (al != null) str(al, "picUrl").ifEmpty { str(al, "cover") } else ""
+            // 云盘里自己传的歌专辑 ID 是 0：当成没有专辑
+            val albumId = al?.let { str(it, "id").toLongOrNull()?.takeIf { v -> v > 0 }?.toString() }.orEmpty()
+            return NeteaseTrack(id, name, artists, dur, cover.ifEmpty { str(raw, "cover") }, albumId = albumId).apply {
+                albumName = if (albumId.isEmpty()) "" else al?.let { str(it, "name") }.orEmpty()
                 val type = str(track, "t").ifEmpty { str(raw, "t") }
                 cloud = type == "1" || type == "2" || str(raw, "sourceType") == "cloud" || raw.has("simpleSong")
                 if (cloud) cloudId = str(raw, "songId").toLongOrNull()?.takeIf { it > 0 } ?: id

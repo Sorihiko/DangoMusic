@@ -26,6 +26,20 @@ internal object QqArtists {
     /** 这个歌单 ID 是歌手页里点开的专辑：返回它的歌，不是就返回 null */
     fun albumTracksFor(playlistId: Long): List<NeteaseTrack>? = albums[playlistId]?.let(::albumTracks)
 
+    private val validMid = Regex("[A-Za-z0-9]{1,64}")
+
+    /** 记下一张专辑（之后按返回的歌单 ID 打开）；mid 不合法返回 null */
+    fun album(albumMid: String, name: String, songs: Int = 0): NeteasePlaylist? {
+        if (!albumMid.matches(validMid)) return null
+        val id = MusicSources.stableId(MusicSource.QQ, "album:$albumMid")
+        albums[id] = albumMid
+        return NeteasePlaylist(id, name, songs, "https://y.gtimg.cn/music/photo_new/T002R300x300M000$albumMid.jpg", false, album = true)
+    }
+
+    /** 这首歌所在的专辑 */
+    fun albumOf(track: NeteaseTrack): NeteasePlaylist? =
+        if (track.source != MusicSource.QQ) null else album(track.albumId, MusicSources.albumTitle(track))
+
     private fun cgi(module: String, method: String, params: JsonObject) = QqMusicSource.cgi(module, method, params)
 
     fun artist(mid: String): SourceArtist? {
@@ -74,11 +88,7 @@ internal object QqArtists {
             for (el in list) {
                 if (!el.isJsonObject) continue
                 val al = el.asJsonObject
-                val albumMid = al.text("albumMid").takeIf { it.matches(Regex("[A-Za-z0-9]{1,64}")) } ?: continue
-                val id = MusicSources.stableId(MusicSource.QQ, "album:$albumMid")
-                albums[id] = albumMid
-                out += NeteasePlaylist(id, cleanSourceText(al.text("albumName")), al.number("totalNum").toInt(),
-                    "https://y.gtimg.cn/music/photo_new/T002R300x300M000$albumMid.jpg", false)
+                out += album(al.text("albumMid"), cleanSourceText(al.text("albumName")), al.number("totalNum").toInt()) ?: continue
             }
             begin += list.size()
             if (list.size() == 0 || begin >= data.number("total")) break
@@ -122,6 +132,18 @@ internal object KugouArtists {
     /** 这个歌单 ID 是歌手页里点开的专辑：返回它的歌，不是就返回 null */
     fun albumTracksFor(playlistId: Long): List<NeteaseTrack>? = albums[playlistId]?.let { albumTracks(it.first, it.second) }
 
+    /** 记下一张专辑（之后按返回的歌单 ID 打开）；ID 不合法（酷狗没有专辑时给 "0"）返回 null */
+    fun album(albumId: String, name: String, cover: String, songs: Int = 0): NeteasePlaylist? {
+        if (!valid(albumId) || albumId.trimStart('0').isEmpty()) return null
+        val pid = MusicSources.stableId(MusicSource.KUGOU, "album:$albumId")
+        albums[pid] = albumId to cover
+        return NeteasePlaylist(pid, name, songs, cover, false, album = true)
+    }
+
+    /** 这首歌所在的专辑 */
+    fun albumOf(track: NeteaseTrack): NeteasePlaylist? =
+        if (track.source != MusicSource.KUGOU) null else album(track.albumId, MusicSources.albumTitle(track), track.coverUrl)
+
     private fun get(path: String): JsonObject {
         val root = SourceHttp.json(BASE + path, REFERER)
         if (root.number("status") != 1L) throw SourceAccessException("Kugou request failed. Please retry.")
@@ -160,11 +182,8 @@ internal object KugouArtists {
             for (el in list) {
                 if (!el.isJsonObject) continue
                 val al = el.asJsonObject
-                val albumId = al.text("albumid").takeIf(::valid) ?: continue
-                val pid = MusicSources.stableId(MusicSource.KUGOU, "album:$albumId")
-                val cover = KugouCatalog.image(al.text("imgurl"))
-                albums[pid] = albumId to cover
-                out += NeteasePlaylist(pid, cleanSourceText(al.text("albumname")), al.number("songcount").toInt(), cover, false)
+                out += album(al.text("albumid"), cleanSourceText(al.text("albumname")), KugouCatalog.image(al.text("imgurl")),
+                    al.number("songcount").toInt()) ?: continue
             }
             if (list.size() == 0 || out.size >= data.number("total")) break
         }

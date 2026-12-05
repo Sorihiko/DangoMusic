@@ -9,6 +9,7 @@ internal object PartyTrackCodec {
         addProperty("trackId", if (track.source == MusicSource.NETEASE) track.id else 0L)
         addProperty("source", track.source.key); addProperty("nativeId", track.nativeId)
         addProperty("mediaId", track.mediaId); addProperty("albumId", track.albumId)
+        if (track.albumName.isNotEmpty()) addProperty("albumName", track.albumName)
         addProperty("name", track.name); addProperty("artists", track.artists.joinToString(" / "))
         addProperty("cover", track.coverUrl); addProperty("duration", track.durationMs)
     }
@@ -28,6 +29,7 @@ internal object PartyTrackCodec {
         if (source == MusicSource.KUGOU && (!media.equals(native,true) || !album.matches(Regex("[0-9]{0,20}")))) return null
         return NeteaseTrack(id, data.text("name").take(1024), data.text("artists").take(2048).split(" / ").filter { it.isNotEmpty() },
             data.number("duration").coerceIn(0,24*60*60*1000L), data.text("cover").take(4096), source,native,media,album)
+            .apply { if (album.isNotEmpty()) albumName = data.text("albumName").take(1024) }
     }
     private fun validMid(value: String) = value.matches(Regex("[A-Za-z0-9]{1,64}"))
 }

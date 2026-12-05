@@ -20,10 +20,15 @@ internal object KugouGateway {
     private fun md5(value: String) = MessageDigest.getInstance("MD5").digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it.toInt() and 255) }
 
-    fun request(path: String, values: Map<String, String>, body: JsonObject?, account: NativeAccount?): JsonObject {
+    fun request(path: String, values: Map<String, String>, body: JsonObject?, account: NativeAccount?): JsonObject =
+        routed(path, values, body, account, "")
+
+    /** 和 [request] 一样，[router] 是 x-router 头（有的服务要靠它分到对应的后端，比如每日推荐） */
+    fun routed(path: String, values: Map<String, String>, body: JsonObject?, account: NativeAccount?, router: String): JsonObject {
         require(path.startsWith("/") && !path.contains('?') && !path.contains(".."))
         require(account == null || account.source == MusicSource.KUGOU)
-        if (account?.concept == true) return concept(path, values, body, account)
+        require(router.isEmpty() || router.matches(Regex("[a-z0-9.]+\\.kugou\\.com")))
+        if (account?.concept == true) return concept(path, values, body, account, router)
         val device = account?.deviceId?.takeIf { it.isNotEmpty() } ?: guestDevice
         val mid = BigInteger(md5(device),16).toString()
         val now = (System.currentTimeMillis()/1000).toString()
@@ -35,6 +40,7 @@ internal object KugouGateway {
         val headers = mutableMapOf(
                 "User-Agent" to "Android15-AndroidPhone-20489-46-0-wifi", "mid" to mid, "dfid" to dfid,
                 "clienttime" to now, "kg-rc" to "1", "kg-rec" to "1", "kg-thash" to "5d816a0", "kg-rf" to "B9EDA08A64250DEFFBCADDEE00F8F25F")
+        if (router.isNotEmpty()) headers["x-router"] = router
         var route = path
         if (account != null && path.startsWith("/cloudlist.service/")) {
             // The stored token belongs to the website login, not to Android appid=1005.
@@ -56,9 +62,10 @@ internal object KugouGateway {
     }
 
     /** 概念版登录的账号：私人歌单这些也要用概念版的身份去要（普通版那套网页登录它没有） */
-    private fun concept(path: String, values: Map<String, String>, body: JsonObject?, account: NativeAccount): JsonObject {
+    private fun concept(path: String, values: Map<String, String>, body: JsonObject?, account: NativeAccount, router: String = ""): JsonObject {
         var route = path
         val extra = HashMap<String, String>()
+        if (router.isNotEmpty()) extra["x-router"] = router
         if (path.startsWith("/cloudlist.service/")) {
             route = path.removePrefix("/cloudlist.service").replace("/v8/get_all_list", "/v7/get_all_list")
             extra["x-router"] = "cloudlist.service.kugou.com"

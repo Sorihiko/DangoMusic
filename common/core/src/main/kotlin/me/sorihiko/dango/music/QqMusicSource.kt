@@ -11,17 +11,47 @@ object QqMusicSource : MusicSourceApi {
     private val catalog = QqCatalog(::cgi, ::profileId)
     override val libraryWarning get() = catalog.warning
     override fun playlists() = catalog.playlists()
-    override fun recommend() = catalog.recommend()
+    override fun recommend(): List<NeteasePlaylist> {
+        // 登录了就在最前面放"每日推荐"（拿不到不影响下面的推荐歌单）
+        val daily = try { daily() } catch (e: Exception) {
+            me.sorihiko.dango.DangoLogger.warn("QQ Music daily recommend failed: {}", e.toString())
+            null
+        }
+        return listOfNotNull(daily) + catalog.recommend()
+    }
     override fun charts() = catalog.charts()
-    override fun playlistTracks(id: Long) = if (id == CloudDrives.QQ_ID) {
-        val account = NativeAccounts.get(source) ?: throw SourceAccessException("Log in to QQ Music to read your cloud drive.")
-        QqCloud().tracks(account)
-    } else QqArtists.albumTracksFor(id) ?: catalog.tracks(id)
+    override fun playlistTracks(id: Long) = when (id) {
+        CloudDrives.QQ_ID -> {
+            val account = NativeAccounts.get(source) ?: throw SourceAccessException("Log in to QQ Music to read your cloud drive.")
+            QqCloud().tracks(account)
+        }
+        // 每日 30 首每天是一张新歌单：每次都重新找一遍今天的
+        DAILY_ID -> {
+            daily() ?: throw SourceAccessException("QQ Music daily picks are unavailable. Please retry.")
+            catalog.tracks(id)
+        }
+        else -> QqArtists.albumTracksFor(id) ?: catalog.tracks(id)
+    }
+
+    /** 首页"每日推荐"卡片的歌单 ID（负数常量，和网易云、云盘那几个特殊 ID 不撞） */
+    const val DAILY_ID = -163_006L
+
+    /** 今天的"每日 30 首"：找到那张歌单、记下来，返回卡片；没登录 / 找不到返回 null */
+    private fun daily(): NeteasePlaylist? {
+        val account = NativeAccounts.get(source) ?: return null
+        val card = QqDaily.find(account) ?: return null
+        catalog.registerDaily(DAILY_ID, card.disstid, account.userId)
+        return NeteasePlaylist(DAILY_ID, "每日推荐", 30, card.cover, false)
+    }
+
+    override val hasSavedAlbums get() = true
+    override fun savedAlbums() = catalog.savedAlbums()
 
     override val hasArtists get() = true
     override fun artist(id: String) = if (id.matches(Regex("[A-Za-z0-9]{1,64}"))) QqArtists.artist(id) else null
     override fun artistAlbums(id: String) = if (id.matches(Regex("[A-Za-z0-9]{1,64}"))) QqArtists.artistAlbums(id) else emptyList()
     override fun findArtist(name: String) = QqArtists.findArtist(name)
+    override fun albumOf(track: NeteaseTrack) = QqArtists.albumOf(track)
 
     // 红心先不做：往"我喜欢"（dirId 201）写，QQ 只认真 App 的设备身份，我们的登录会被拒（80105）
     override val canAddToPlaylist get() = NativeAccounts.get(source) != null
@@ -58,10 +88,15 @@ object QqMusicSource : MusicSourceApi {
             ?: throw SourceAccessException("QQ Music profile is unavailable. Please retry or log in again.")
     }
 
-    internal fun cgi(module: String, method: String, params: JsonObject, account: NativeAccount? = NativeAccounts.get(source)): JsonObject {
+    internal fun cgi(module: String, method: String, params: JsonObject, account: NativeAccount? = NativeAccounts.get(source)): JsonObject =
+        musicu(module, method, params, account, 19, 2201)
+
+    /** musicu.fcg 请求；[ct] / [cv] / [platform] 是客户端类型（有的接口只认网页版或别的客户端） */
+    internal fun musicu(module: String, method: String, params: JsonObject, account: NativeAccount?, ct: Int, cv: Int, platform: String = ""): JsonObject {
         val payload = JsonObject().apply {
             add("comm", JsonObject().apply {
-                addProperty("ct", 19); addProperty("cv", 2201)
+                addProperty("ct", ct); addProperty("cv", cv)
+                if (platform.isNotEmpty()) addProperty("platform", platform)
                 if (account != null) {
                     val key = NativeAccounts.cookie(account.cookies, "qqmusic_key")
                     addProperty("uin", account.userId); addProperty("authst", key)
@@ -113,6 +148,7 @@ object QqMusicSource : MusicSourceApi {
         ).apply {
             artistIds = song.getAsJsonArray("singer")?.map { if (it.isJsonObject) it.asJsonObject.text("mid") else "" } ?: emptyList()
             sourceSongId = song.number("songid").takeIf { it > 0 } ?: song.number("id").takeIf { it > 0 } ?: 0L
+            if (album.isNotEmpty()) albumName = cleanSourceText(song.text("albumname").ifEmpty { song.obj("album")?.let { it.text("name").ifEmpty { it.text("title") } }.orEmpty() })
         }
     }
 

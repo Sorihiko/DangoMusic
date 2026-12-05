@@ -19,6 +19,8 @@ class NeteasePlaylist(
     val coverUrl: String,
     /** 自己创建的（含"我喜欢的音乐"）还是收藏别人的 */
     val owned: Boolean,
+    /** 这是一张专辑（当成歌单打开）：歌单页不再显示"专辑"那一列 */
+    val album: Boolean = false,
 )
 
 /**
@@ -584,7 +586,7 @@ object NeteaseApi {
                 if (!el.isJsonObject) continue
                 val al = el.asJsonObject
                 val albumId = al.str("id").toLongOrNull() ?: continue
-                out += NeteasePlaylist(albumPlaylistId(albumId), al.str("name"), al.int("size"), al.str("picUrl"), false)
+                out += NeteasePlaylist(albumPlaylistId(albumId), al.str("name"), al.int("size"), al.str("picUrl"), false, album = true)
             }
             if (arr.size() == 0 || o.get("more")?.takeIf { it.isJsonPrimitive }?.asBoolean != true) break
             offset += arr.size()
@@ -597,6 +599,29 @@ object NeteaseApi {
         val o = getJson("https://music.163.com/api/v1/album/$albumId") ?: return emptyList()
         val cover = (o.get("album") as? JsonObject)?.str("picUrl").orEmpty()
         return tracksOf(o.getAsJsonArray("songs")).onEach { if (it.coverUrl.isEmpty()) it.coverUrl = cover }
+    }
+
+    /** 收藏的专辑（要登录），当成歌单列出来；最多拿 1000 张 */
+    fun savedAlbums(): List<NeteasePlaylist> {
+        if (!loggedIn) return emptyList()
+        val out = LinkedHashMap<Long, NeteasePlaylist>()
+        var offset = 0
+        while (offset < 1000) {
+            val o = account("https://music.163.com/weapi/album/sublist", JsonObject().apply {
+                addProperty("limit", 100); addProperty("offset", offset); addProperty("total", true)
+            }) ?: throw SourceAccessException("Could not read your saved albums. Please retry.")
+            val arr = o.getAsJsonArray("data") ?: break
+            for (el in arr) {
+                if (!el.isJsonObject) continue
+                val al = el.asJsonObject
+                val albumId = al.str("id").toLongOrNull()?.takeIf { it > 0 } ?: continue
+                val id = albumPlaylistId(albumId)
+                out[id] = NeteasePlaylist(id, al.str("name"), al.int("size"), al.str("picUrl"), false, album = true)
+            }
+            offset += arr.size()
+            if (arr.size() == 0 || o.get("hasMore")?.takeIf { it.isJsonPrimitive }?.asBoolean != true) break
+        }
+        return out.values.toList()
     }
 
     /** 按名字找歌手 ID（歌曲里没带歌手 ID 时用）：名字完全一样的优先，没有就取第一个；找不到返回 0 */

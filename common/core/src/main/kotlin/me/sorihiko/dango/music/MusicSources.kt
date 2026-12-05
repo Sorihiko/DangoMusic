@@ -33,6 +33,13 @@ interface MusicSourceApi {
     /** 按名字找歌手 ID，找不到返回 "" */
     fun findArtist(name: String): String = ""
 
+    /** 这首歌所在的专辑，当成歌单（点开走 [playlistTracks]）；不知道是哪张专辑返回 null */
+    fun albumOf(track: NeteaseTrack): NeteasePlaylist? = null
+    /** 有没有"收藏的专辑"列表（这个音源支不支持；没登录时 [savedAlbums] 返回空列表） */
+    val hasSavedAlbums: Boolean get() = false
+    /** 收藏的专辑（要登录），当成歌单列出来 */
+    fun savedAlbums(): List<NeteasePlaylist> = emptyList()
+
     /** 有没有红心（"我喜欢"）：登录了才有 */
     val canLike: Boolean get() = false
     /** 这首是不是红心（会联网，在后台调） */
@@ -81,6 +88,13 @@ object MusicSources {
         override fun artist(id: String) = id.toLongOrNull()?.let { NeteaseApi.artist(it) }
         override fun artistAlbums(id: String) = id.toLongOrNull()?.let { NeteaseApi.artistAlbums(it) } ?: emptyList()
         override fun findArtist(name: String) = NeteaseApi.findArtist(name).takeIf { it > 0 }?.toString().orEmpty()
+        override fun albumOf(track: NeteaseTrack): NeteasePlaylist? {
+            if (track.source != source) return null
+            val id = track.albumId.toLongOrNull()?.takeIf { it > 0 } ?: return null
+            return NeteasePlaylist(NeteaseApi.albumPlaylistId(id), albumTitle(track), 0, track.coverUrl, false, album = true)
+        }
+        override val hasSavedAlbums get() = true
+        override fun savedAlbums() = NeteaseApi.savedAlbums()
         override val canLike get() = NeteaseApi.loggedIn
         override fun likedState(track: NeteaseTrack): Boolean { NeteaseApi.loadLiked(); return NeteaseApi.isLiked(track.id) }
         override fun setLiked(track: NeteaseTrack, like: Boolean) {
@@ -97,6 +111,9 @@ object MusicSources {
         MusicSource.QQ -> QqMusicSource
         MusicSource.KUGOU -> KugouMusicSource
     }
+
+    /** 专辑页的标题：歌里没带专辑名时写"未知专辑" */
+    fun albumTitle(track: NeteaseTrack): String = track.albumName.ifBlank { me.sorihiko.dango.i18n.I18n.text("Unknown album") }
 
     /** Compatibility ID for existing numeric UI fields. Identity is always [NeteaseTrack.key]. */
     fun stableId(source: MusicSource, nativeId: String): Long {
