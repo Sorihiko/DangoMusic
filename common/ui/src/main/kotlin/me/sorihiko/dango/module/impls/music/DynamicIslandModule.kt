@@ -37,6 +37,7 @@ import kotlin.math.sin
  *  - 切歌 / 暂停 / 继续：展开成大卡片（封面、歌名、歌手、进度条）
  *  - 有新版本时在游戏里提醒一次（每个版本只提醒一次）
  * 尺寸用弹簧动画过渡，内容淡入淡出；背景可选液态玻璃或纯黑。
+ * 默认在屏幕正上方，位置可以在设置里调，也可以打开聊天栏直接拖（比如让开 Jade 的提示框）。
  */
 @ModuleMeta(Category.MUSIC, "DynamicIsland")
 class DynamicIslandModule : Module() {
@@ -56,6 +57,18 @@ class DynamicIslandModule : Module() {
     @ModuleValue("Notify time", "How long song notifications stay (seconds)")
     private val notifyTime = FloatValue(1f, 8f, 3.5f, 1)
 
+    /** 0 = 靠左，0.5 = 居中，1 = 靠右 */
+    @ModuleValue("Pos X", "Horizontal position (or drag it with chat open)")
+    private val posX = FloatValue(0f, 1f, 0.5f, 3)
+
+    /** 0 = 最上面（开着 [avoidBoss] 时是 Boss 血条下面），1 = 贴底 */
+    @ModuleValue("Pos Y", "Vertical position (or drag it with chat open)")
+    private val posY = FloatValue(0f, 1f, 0f, 3)
+
+    /** 顶上留出 Boss 血条的位置；关掉后能放到屏幕最顶上 */
+    @ModuleValue("Avoid boss bar", "Leave room for the boss bar at the top; turn off to move it all the way up")
+    private val avoidBoss = BooleanValue(true)
+
     private enum class Kind { IDLE, SONG, UPDATE }
 
     private var context: GuiCanvas? = null
@@ -72,6 +85,12 @@ class DynamicIslandModule : Module() {
     private var vw = 0f
     private var vh = 0f
     private var lastNanos = 0L
+
+    // 打开聊天栏拖动
+    private var dragging = false
+    private var wasDown = false
+    private var dragDX = 0f
+    private var dragDY = 0f
 
     private var lastTrackId = ""
     private var lastState: MusicPlayer.State? = null
@@ -90,6 +109,12 @@ class DynamicIslandModule : Module() {
         lastNanos = 0L
         lastTrackId = MusicPlayer.shownTrack?.key ?: ""
         lastState = MusicPlayer.shownState
+    }
+
+    override fun onDisable() {
+        dragging = false
+        HudDrag.release(this)
+        HudDrag.island = null
     }
 
     private fun show(kind: Kind, ms: Long) {
@@ -218,7 +243,13 @@ class DynamicIslandModule : Module() {
         vh += ((th - h) * stiff - vh * damp) * dt
         w += vw * dt
         h += vh * dt
-        if (w < 1f || h < 1f) return
+        if (w < 1f || h < 1f) {
+            dragging = false
+            HudDrag.release(this)
+            HudDrag.island = null
+            wasDown = DangoClient.platform.chatOpen && DangoClient.platform.isMouseDown(0)
+            return
+        }
 
         val platform = DangoClient.platform
         val ctx = context ?: DangoClient.gfx.newCanvas().also { context = it }
@@ -227,9 +258,39 @@ class DynamicIslandModule : Module() {
             val uiScale = min(platform.windowWidth / 1280f, platform.windowHeight / 800f).coerceAtLeast(0.5f)
             val k = uiScale * scale.value
             val lw = platform.windowWidth / k
+            val lh = platform.windowHeight / k
             val sf = platform.guiScale
-            val top = 18f * sf / k                       // 留出 Boss 血条的位置
-            val pill = LayoutBounds((lw - w) / 2f, top, w, h)
+            val top = if (avoidBoss.get()) 18f * sf / k else ISLAND_EDGE   // 留出 Boss 血条的位置
+            // 位置按当前尺寸算：靠左就从左边往右长，靠下就从下往上长，展开时不会跑出屏幕
+            val spanX = max(0f, lw - ISLAND_EDGE * 2f - w)
+            val spanY = max(0f, lh - ISLAND_EDGE - top - h)
+            var x = ISLAND_EDGE + posX.value * spanX
+            var y = top + posY.value * spanY
+            // 打开聊天栏时可以拖：要在灵动岛上按下才算，按着别处拖过来不会被它抢走
+            val chatOpen = platform.chatOpen
+            val down = chatOpen && platform.isMouseDown(0)
+            val mx = platform.mouseX / k
+            val my = platform.mouseY / k
+            if (down && !wasDown && mx in x..(x + w) && my in y..(y + h) && HudDrag.claim(this)) {
+                dragging = true
+                dragDX = mx - x
+                dragDY = my - y
+            }
+            if (!down) {
+                dragging = false
+                HudDrag.release(this)
+            }
+            wasDown = down
+            if (dragging) {
+                x = (mx - dragDX).coerceIn(ISLAND_EDGE, ISLAND_EDGE + spanX)
+                y = (my - dragDY).coerceIn(top, top + spanY)
+                posX.setValue(if (spanX > 0f) (x - ISLAND_EDGE) / spanX else 0.5f)
+                posY.setValue(if (spanY > 0f) (y - top) / spanY else 0f)
+            }
+            // 比屏幕还宽（窗口很窄、放得很大）时居中
+            if (spanX <= 0f) x = (lw - w) / 2f
+            val pill = LayoutBounds(x, y, w, h)
+            HudDrag.island = floatArrayOf(x * k, y * k, w * k, h * k)
             val r = min(h / 2f, 22f)
 
             ctx.pushScale(k, k, 1f)
@@ -244,6 +305,9 @@ class DynamicIslandModule : Module() {
                     )
                 )
             }
+
+            // 打开聊天栏时描一圈强调色：提示可以拖
+            if (chatOpen) ctx.drawShape(pill, ShapeStyle(Color(0f, 0f, 0f, 0f), r, 1f, Theme.ACCENT))
 
             // 内容按目标尺寸排版，在当前胶囊里居中，超出部分裁掉
             val (cw, ch) = sizeOf(shown)
@@ -363,3 +427,6 @@ class DynamicIslandModule : Module() {
 
     private fun trim(s: String, maxW: Float, size: Float, font: String = Theme.FONT_REGULAR): String = mt.trim(s, maxW, size, font)
 }
+
+/** 灵动岛离屏幕左右、下边至少多远（逻辑像素） */
+private const val ISLAND_EDGE = 8f
