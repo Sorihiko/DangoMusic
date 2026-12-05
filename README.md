@@ -45,7 +45,7 @@
 | 26.2 | `+26.2-fabric.jar` | `+26.2-neoforge.jar` |
 | 26.3 | `+26.3-fabric.jar` | `+26.3-neoforge.jar` |
 
-26.2 / 26.3 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置和登录信息存在 `.minecraft/config/dangomusic/`。
+26.2 / 26.3 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
 
 ## 构建
 

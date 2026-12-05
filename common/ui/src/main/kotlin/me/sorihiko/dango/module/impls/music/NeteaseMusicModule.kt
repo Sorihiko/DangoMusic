@@ -29,7 +29,7 @@ import me.sorihiko.dango.update.UpdateChecker
 
 /**
  * 内置音乐播放器（网易云 / QQ / 酷狗）。按 Open key（默认 M）打开播放器界面，播放自己的歌单。
- * 网易云登录：把网易云网页版的 MUSIC_U Cookie 填进 config/dangomusic/netease_cookie.txt
+ * 网易云登录：把网易云网页版的 MUSIC_U Cookie 填进凭证目录（见 CredentialStore）里的 netease_cookie.txt
  */
 @ModuleMeta(Category.MUSIC, "NeteaseMusic")
 class NeteaseMusicModule : Module() {

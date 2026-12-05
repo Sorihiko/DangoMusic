@@ -37,7 +37,7 @@ object NativeAccounts {
     private val profileWorker = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "DangoMusic-account-profile").apply { isDaemon = true }
     }
-    private fun path(source: MusicSource) = DangoMusic.instance.clientDir.resolve("${source.key}_session.json")
+    private fun path(source: MusicSource) = DangoMusic.instance.credentialDir.resolve("${source.key}_session.json")
 
     fun get(source: MusicSource): NativeAccount? = load(source)?.also(::renewIfDue)
 

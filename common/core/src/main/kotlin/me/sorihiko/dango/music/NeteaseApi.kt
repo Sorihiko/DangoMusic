@@ -25,7 +25,7 @@ class NeteasePlaylist(
  * 网易云音乐接口（内置播放器用）。
  *
  * 登录：把网易云网页版登录后的 Cookie（至少包含 MUSIC_U=...）放进
- *   config/dangomusic/netease_cookie.txt
+ *   凭证目录（见 CredentialStore）里的 netease_cookie.txt
  * 只保存在本地，只在请求 music.163.com 时带上。
  */
 object NeteaseApi {
@@ -33,7 +33,7 @@ object NeteaseApi {
     private const val UA =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-    private val cookieFile: File get() = DangoMusic.instance.clientDir.resolve("netease_cookie.txt").toFile()
+    private val cookieFile: File get() = DangoMusic.instance.credentialDir.resolve("netease_cookie.txt").toFile()
 
     @Volatile var nickname: String = ""
         private set

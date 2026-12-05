@@ -10,8 +10,11 @@ import java.nio.file.Path
  */
 interface Platform {
 
-    /** 配置、登录凭证、缓存目录（.minecraft/config/dangomusic） */
+    /** 配置、缓存目录（.minecraft/config/dangomusic） */
     val configDir: Path
+
+    /** 登录凭证目录（用户目录里，见 [CredentialStore]）；null 表示和配置放在一起 */
+    val credentialDir: Path? get() = me.sorihiko.dango.CredentialStore.userDir()
 
     /** 当前登录的玩家名 */
     val playerName: String

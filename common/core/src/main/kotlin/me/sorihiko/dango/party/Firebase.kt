@@ -16,7 +16,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Firebase 的最小客户端（不用官方 SDK，直接走 REST）：
- *   - 匿名登录（每台电脑一个固定身份，刷新令牌存在 config/dangomusic/firebase_auth.json）
+ *   - 匿名登录（每台电脑一个固定身份，刷新令牌存在凭证目录的 firebase_auth.json）
  *   - 实时数据库的读 / 写 / 删
  *   - 实时监听（Server-Sent Events 长连接，有变化立刻推过来）
  *   - 所有请求按一起听歌的连接方式（[PartyProxy]）走；配了中转时先走中转（[FirebaseEndpoints]）
@@ -36,7 +36,7 @@ object Firebase : PartyTransport {
     /** 服务器时间 - 本机时间 */
     @Volatile private var clockOffset = 0L
 
-    private val authFile get() = DangoMusic.instance.clientDir.resolve("firebase_auth.json").toFile()
+    private val authFile get() = DangoMusic.instance.credentialDir.resolve("firebase_auth.json").toFile()
     private val endpoints: FirebaseEndpoints by lazy {
         FirebaseEndpoints(FirebaseConfig.RELAY_URL, FirebaseConfig.DATABASE_URL.trimEnd('/'))
     }

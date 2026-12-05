@@ -10,7 +10,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * 这台电脑在酷狗那边的"设备身份"：第一次用时随机生成，存在配置目录里，之后一直用同一套。
+ * 这台电脑在酷狗那边的"设备身份"：第一次用时随机生成，和登录凭证存在一起，之后一直用同一套。
  * 酷狗对每次都换设备的请求更容易风控（新账号尤其明显），所以登录和概念版的请求都带上它。
  * 里面只有随机数，不含任何真实的硬件信息。
  */
@@ -26,7 +26,7 @@ internal object KugouDevice {
         cached ?: (load() ?: create()).also { cached = it }
     }
 
-    private fun file() = DangoMusic.instance.clientDir.resolve("kugou_device.json")
+    private fun file() = DangoMusic.instance.credentialDir.resolve("kugou_device.json")
 
     private fun load(): Identity? = try {
         val path = file()

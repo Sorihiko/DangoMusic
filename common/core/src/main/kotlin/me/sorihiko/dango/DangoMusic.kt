@@ -33,8 +33,11 @@ class DangoMusic private constructor(val platform: Platform) {
         }
     }
 
-    /** 配置、登录凭证、缓存都放在 .minecraft/config/dangomusic/ */
+    /** 配置、缓存都放在 .minecraft/config/dangomusic/ */
     val clientDir: Path = platform.configDir
+
+    /** 登录凭证放在用户目录里，不跟着整合包走（见 [CredentialStore]） */
+    val credentialDir: Path = platform.credentialDir?.let { CredentialStore.open(it, clientDir) } ?: clientDir
 
     val eventManager = EventManager()
     val moduleManager = ModuleManager(eventManager)
