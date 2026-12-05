@@ -78,7 +78,7 @@ internal class PartyPage(private val screen: MusicScreen) {
             }
             ui.hits += codeRect to {
                 codeFocused = true
-                screen.sidebar.searchFocused = false
+                screen.top.searchFocused = false
                 screen.tracks.filterFocused = false
             }
             ui.pill(LayoutBounds(codeRect.right + 10f, y, 90f, 38f), Color(1f, 1f, 1f, 0.12f), I18n.text("Join")) {
@@ -220,7 +220,7 @@ internal class PartyPage(private val screen: MusicScreen) {
                     if (!proxyFocused) proxyInput = PartyProxy.manualAddress
                     proxyFocused = true
                     codeFocused = false
-                    screen.sidebar.searchFocused = false
+                    screen.top.searchFocused = false
                     screen.tracks.filterFocused = false
                 }
                 y += 40f

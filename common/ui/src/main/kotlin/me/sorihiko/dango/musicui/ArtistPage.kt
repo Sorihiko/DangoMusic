@@ -26,10 +26,10 @@ import kotlin.math.min
 internal data class ArtistRef(val source: MusicSource, val id: String, val name: String)
 
 /**
- * 歌手页（网易云、QQ 音乐、酷狗），布局参考 SoundCloud-Desktop 的歌手页：
- *   玻璃大卡片：发光的圆形头像、标签、大号名字、两行简介、播放按钮，右边几块数据
- *   主题色从头像里取，只用在头像后面的光晕和"歌手"标签上（卡片本身是中性的玻璃）
- *   下面一条浮着的标签栏（热门歌曲 / 专辑 / 简介，带数量），再下面一块圆角面板放内容
+ * 歌手页（网易云、QQ 音乐、酷狗），和"歌单"页、设置页一样是"左边一列 + 右边内容"：
+ *   左边一张歌手名片：发光的圆形头像（正在放这位歌手的歌时跟着鼓点冒光）、名字、三个数、播放按钮、几行简介
+ *   主题色从头像里取，只用在头像后面的光晕上（名片本身是平的半透明色块，不用玻璃）
+ *   右边上面是标签栏（热门歌曲 / 专辑 / 简介，带数量），下面直接是内容
  */
 internal class ArtistPage(private val screen: MusicScreen) {
     private val ui = screen.ui
@@ -83,22 +83,17 @@ internal class ArtistPage(private val screen: MusicScreen) {
         val failed = id == "" || (!id.isNullOrEmpty() && info == null && Library.artistFailed(src, id))
         updateAccent(info)
 
-        // 窗口矮的时候卡片收小一点（不显示简介），给下面的列表留地方
-        val compact = page.height < 600f
-        val heroH = if (compact) 150f else 204f
-        val hero = LayoutBounds(page.x, page.y, page.width, heroH)
-        ui.headerAnim { drawHero(hero, compact, ref, id, info, failed) }
+        // 左边一张歌手名片（只到胶囊上面），右边是标签和内容
+        val colW = (page.width * 0.27f).coerceIn(216f, 290f)
+        val card = LayoutBounds(page.x, page.y, colW, max(120f, page.bottom - ui.bottomInset + 6f - page.y))
+        ui.headerAnim { drawProfile(card, ref, id, info, failed) }
 
         val albums = info?.let { Library.artistAlbums(it.source, it.id) }
-        val dockY = hero.bottom + 14f
-        ui.headerAnim { drawDock(page, dockY, info, albums) }
+        val right = LayoutBounds(card.right + 20f, page.y, page.right - card.right - 20f, page.height)
+        ui.headerAnim { drawDock(right, right.y + 2f, info, albums) }
 
-        val panel = LayoutBounds(page.x, dockY + 44f, page.width, page.bottom - (dockY + 44f))
-        if (info == null || panel.height < 40f) return
-        ui.itemAnim(0) {
-            ui.ctx.drawShape(panel, ShapeStyle(Color(1f, 1f, 1f, 0.028f), 22f, 1f, Color(1f, 1f, 1f, 0.06f)))
-        }
-        val inner = LayoutBounds(panel.x + 12f, panel.y + 14f, panel.width - 24f, panel.height - 14f)
+        val inner = LayoutBounds(right.x, right.y + 50f, right.width, right.bottom - (right.y + 50f))
+        if (info == null || inner.height < 40f) return
 
         // 换标签：旧内容往一边滑出去、变淡，新内容从另一边滑进来（和歌单的列表 / 封面墙切换一样）
         val t = tabFade.tick(1f)
@@ -205,127 +200,137 @@ internal class ArtistPage(private val screen: MusicScreen) {
         return Color.fromRGB(rgb and 0xFFFFFF)
     }
 
-    // ---------------------------------------------------------------- 上面的大卡片
+    // ---------------------------------------------------------------- 左边的歌手名片
 
-    private fun drawHero(hero: LayoutBounds, compact: Boolean, ref: ArtistRef, id: String?, info: SourceArtist?, failed: Boolean) {
+    /** 正在放这位歌手的歌时，头像跟着鼓点往外冒一圈光 */
+    private val beat = Spring(260f, 20f)
+    // 名片里的简介：换行结果按文字和宽度缓存
+    private var briefKey = ""
+    private var briefLines: List<String> = emptyList()
+
+    /**
+     * 歌手名片：返回按钮、发光的圆形头像、名字、别名、三个数（歌曲 / 专辑 / 热门）、播放按钮，
+     * 下面剩多少地方就放几行简介。主题色从头像里取，只用在头像后面的光上（名片本身是平的半透明色块）
+     */
+    private fun drawProfile(card: LayoutBounds, ref: ArtistRef, id: String?, info: SourceArtist?, failed: Boolean) {
         val ctx = ui.ctx
         val a = accent
-        // 卡片本身用中性的玻璃（不按头像染色，免得整块偏色）；主题色只用在头像的光和"歌手"标签上
-        ctx.drawGlass(hero, HERO_GLASS)
+        ui.card(card, Theme.CARD, 20f)
 
         // 返回
-        val bb = LayoutBounds(hero.x + 14f, hero.y + 14f, 28f, 28f)
+        val bb = LayoutBounds(card.x + 12f, card.y + 12f, 28f, 28f)
         ctx.drawShape(bb, ShapeStyle(if (ui.hover(bb)) Theme.CARD_HOVER else Color(1f, 1f, 1f, 0.07f), 14f))
         ui.icon("◀", bb.x + 13.5f, bb.y + 14f, 10f, Theme.TEXT_PRIMARY)
         ui.hits += bb to { screen.goBack() }
 
-        // 头像：后面一团主题色的光，外面一圈细边
-        val size = hero.height - (if (compact) 36f else 48f)
-        val av = LayoutBounds(hero.x + 56f, hero.y + (hero.height - size) / 2f, size, size)
+        val cx = card.x + card.width / 2f
+        val x0 = card.x + 18f
+        val iw = card.width - 36f
+
+        // 名字（最多两行）和别名先量好：下面还要放三个数和两个按钮，头像只能用剩下的高度
+        val nameSize = if (card.width < 240f) 20f else 24f
+        val nameLines = ui.wrap2(info?.name?.takeIf { it.isNotEmpty() } ?: ref.name, iw, nameSize, Theme.FONT_DISPLAY)
+        val alias = info?.alias?.take(2)?.joinToString(" · ").orEmpty()
+        val below = 18f + nameLines.size * (nameSize + 6f) + (if (alias.isNotEmpty()) 18f else 0f) + 8f + 50f + 76f + 10f
+        // 头像：窗口矮的时候小一点；后面一团主题色的光，外面一圈细边
+        val size = min(min(card.width - 84f, card.height * 0.34f).coerceIn(84f, 176f), card.height - 30f - below).coerceAtLeast(48f)
+        val av = LayoutBounds(cx - size / 2f, card.y + 30f, size, size)
+        val cur = MusicPlayer.current
+        val mine = info != null && cur != null && MusicPlayer.state == MusicPlayer.State.PLAYING && cur.artists.any { it == info.name }
+        val pulse = beat.tick(if (mine) MusicPlayer.beatPulse(MusicPlayer.positionMs) else 0f).coerceIn(0f, 1.2f)
         ctx.drawShape(av.expand(-size * 0.12f, -size * 0.12f), ShapeStyle(Color.TRANSPARENT, size / 2f,
-            shadow = ShadowStyle(a.copy(a = 0.55f), size * 0.45f, Vec2(0f, 0f))))
+            shadow = ShadowStyle(a.copy(a = 0.5f + 0.2f * pulse.coerceAtMost(1f)), size * (0.42f + 0.12f * pulse), Vec2(0f, 0f))))
+        if (pulse > 0.02f) {
+            val ring = av.scaled(1.05f + 0.10f * pulse)
+            ctx.drawShape(ring, ShapeStyle(Color.TRANSPARENT, ring.height / 2f, 1.5f, a.copy(a = 0.6f * pulse.coerceAtMost(1f))))
+        }
         val tex = info?.picUrl?.takeIf { it.isNotEmpty() }?.let { CoverCache.rounded("a:${info.source.key}:${info.id}", it, 0.5f) }
         ui.drawCover(av, tex, size / 2f)
         ctx.drawShape(av, ShapeStyle(Color.TRANSPARENT, size / 2f, 1.5f, Color(1f, 1f, 1f, 0.16f)))
 
-        // 右边的数据块（够宽才放）
-        val statsW = 150f
-        val showStats = info != null && hero.width >= 820f
-        val tx = av.right + 30f
-        val textRight = if (showStats) hero.right - statsW - 36f else hero.right - 24f
-        val maxW = max(60f, textRight - tx)
-
-        // 标签行
-        var cy = hero.y + (if (compact) 18f else 26f)
-        var chipX = tx
-        chipX = chip(chipX, cy, "♪", I18n.text("Artist"), a.copy(a = 0.16f), a.copy(a = 0.35f), textRight)
-        info?.alias?.take(2)?.forEach { chipX = chip(chipX, cy, null, it, Color(1f, 1f, 1f, 0.05f), Color(1f, 1f, 1f, 0.09f), textRight) }
-
-        // 名字：大号粗体，带一点投影
-        val nameSize = if (compact) 30f else 40f
-        val name = ui.trim(info?.name?.takeIf { it.isNotEmpty() } ?: ref.name, maxW, nameSize, Theme.FONT_DISPLAY)
-        cy += 30f
-        ui.text(name, tx + 1f, cy + 3f, nameSize, Color(0f, 0f, 0f, 0.35f), Theme.FONT_DISPLAY)
-        ui.text(name, tx, cy, nameSize, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
-        cy += nameSize + 10f
+        // 名字：居中，最多两行
+        var y = av.bottom + 18f
+        for (line in nameLines) {
+            ui.text(line, cx - ui.width(line, nameSize, Theme.FONT_DISPLAY) / 2f, y, nameSize, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
+            y += nameSize + 6f
+        }
+        if (alias.isNotEmpty()) {
+            val shown = ui.trim(alias, iw, 11f)
+            ui.text(shown, cx - ui.width(shown, 11f) / 2f, y, 11f, Theme.TEXT_SECONDARY)
+            y += 18f
+        }
+        y += 8f
 
         when {
             failed -> {
-                val msg = I18n.text("Could not load this artist. Please retry.")
-                ui.text(ui.trim(msg, maxW, 11f, Theme.FONT_SEMIBOLD), tx, cy, 11f, RED, Theme.FONT_SEMIBOLD)
-                ui.hits += LayoutBounds(tx, cy - 3f, ui.width(msg, 11f, Theme.FONT_SEMIBOLD), 18f) to { Library.retryArtist(ref.source, ref.name, id) }
+                val msg = ui.trim(I18n.text("Could not load this artist. Please retry."), iw, 11f, Theme.FONT_SEMIBOLD)
+                val mw = ui.width(msg, 11f, Theme.FONT_SEMIBOLD)
+                ui.text(msg, cx - mw / 2f, y, 11f, RED, Theme.FONT_SEMIBOLD)
+                ui.hits += LayoutBounds(cx - mw / 2f, y - 3f, mw, 18f) to { Library.retryArtist(ref.source, ref.name, id) }
             }
             info == null -> {
-                ui.text(I18n.text(if (id == null) "Finding artist..." else "Loading..."), tx, cy, 11f, Theme.TEXT_SECONDARY, Theme.FONT_SEMIBOLD)
-                ui.progressBar(LayoutBounds(tx, cy + 20f, 180f, 3f), null)
+                val msg = I18n.text(if (id == null) "Finding artist..." else "Loading...")
+                ui.text(msg, cx - ui.width(msg, 11f, Theme.FONT_SEMIBOLD) / 2f, y, 11f, Theme.TEXT_SECONDARY, Theme.FONT_SEMIBOLD)
+                ui.progressBar(LayoutBounds(x0 + iw * 0.15f, y + 20f, iw * 0.7f, 3f), null)
             }
             else -> {
-                // 最多两行简介（完整的在"简介"标签里），放不下就少一行，不压到下面的按钮
-                if (!compact && info.brief.isNotBlank()) {
-                    val room = ((hero.bottom - 22f - 32f - 10f - cy) / 17f).toInt().coerceIn(0, 2)
-                    val lines = ui.wrap2(info.brief.replace('\n', ' '), min(maxW, 560f), 12f).take(room)
-                    lines.forEachIndexed { i, line -> ui.text(line, tx, cy + i * 17f, 12f, Theme.TEXT_SECONDARY) }
-                } else if (!showStats) {
-                    ui.text(I18n.format("%d songs · %d albums", info.songCount, info.albumCount), tx, cy, 11f, Theme.TEXT_SECONDARY, Theme.FONT_SEMIBOLD)
+                // 三个数排一行：数字在上，名字在下
+                val stats = listOf(
+                    info.songCount to I18n.text("Songs"),
+                    info.albumCount to I18n.text("Albums"),
+                    info.hotSongs.size to I18n.text("Popular songs"),
+                )
+                val sw = iw / stats.size
+                stats.forEachIndexed { i, (value, label) ->
+                    val scx = x0 + sw * (i + 0.5f)
+                    val num = value.toString()
+                    ui.text(num, scx - ui.width(num, 17f, Theme.FONT_DISPLAY) / 2f, y, 17f, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
+                    // 英文标签全大写，中文不受影响
+                    val caps = ui.trim(label.uppercase(java.util.Locale.ROOT), sw - 4f, 9f, Theme.FONT_SEMIBOLD)
+                    ui.text(caps, scx - ui.width(caps, 9f, Theme.FONT_SEMIBOLD) / 2f, y + 23f, 9f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
+                    if (i > 0) ctx.drawShape(LayoutBounds(x0 + sw * i, y + 4f, 1f, 26f), ShapeStyle(Theme.SEPARATOR))
                 }
-                drawButtons(hero, tx, info)
-            }
-        }
+                y += 50f
+                y += drawButtons(x0, y, iw, info)
 
-        if (showStats && info != null) {
-            val stats = listOf(
-                info.songCount to I18n.text("Songs"),
-                info.albumCount to I18n.text("Albums"),
-                info.hotSongs.size to I18n.text("Popular songs"),
-            )
-            val sx = hero.right - statsW - 20f
-            val gap = 8f
-            val th = (hero.height - 36f - gap * (stats.size - 1)) / stats.size
-            stats.forEachIndexed { i, (value, label) ->
-                val tb = LayoutBounds(sx, hero.y + 18f + i * (th + gap), statsW, th)
-                // 浅色半透明的块，下面一点小小的黑色阴影把它托起来（阴影只在外面，不透进块里）
-                ctx.drawShape(tb, ShapeStyle(Color(1f, 1f, 1f, 0.08f), 14f, shadow = ShadowStyle(Color(0f, 0f, 0f, 0.18f), 6f, Vec2(0f, -2f), outside = true)))
-                val num = value.toString()
-                val ny = tb.y + (th - 17f) / 2f - 1f
-                ui.text(num, tb.x + 16f, ny, 17f, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
-                val lx = tb.x + 24f + ui.width(num, 17f, Theme.FONT_DISPLAY)
-                // 英文标签全大写（和参考的样式一样），中文不受影响
-                val caps = label.uppercase(java.util.Locale.ROOT)
-                ui.text(ui.trim(caps, tb.right - lx - 10f, 9.5f, Theme.FONT_SEMIBOLD), lx, ny + 6.5f, 9.5f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
+                // 简介：剩下的地方能放几行放几行（完整的在"简介"标签里，点这里过去）
+                if (info.brief.isNotBlank()) {
+                    val lineH = 17f
+                    val room = ((card.bottom - 14f - y) / lineH).toInt().coerceAtMost(7)
+                    if (room >= 2) {
+                        val k = "${info.brief.hashCode()}|${iw.toInt()}"
+                        if (k != briefKey) {
+                            briefKey = k
+                            briefLines = wrap(info.brief.replace('\n', ' '), iw, 11f)
+                        }
+                        val lines = briefLines.take(room)
+                        lines.forEachIndexed { i, line ->
+                            val last = i == lines.size - 1 && briefLines.size > lines.size
+                            ui.text(if (last) ui.trim(line + "...", iw, 11f) else line, x0, y + i * lineH, 11f, Theme.TEXT_TERTIARY)
+                        }
+                        ui.hits += LayoutBounds(x0, y, iw, lines.size * lineH) to { selectTab(2) }
+                    }
+                }
             }
         }
     }
 
-    /** 小圆角标签，返回下一个标签的 x；放不下就不画 */
-    private fun chip(x: Float, y: Float, glyph: String?, label: String, fill: Color, border: Color, limit: Float): Float {
-        val w = ui.width(label, 10f, Theme.FONT_SEMIBOLD) + 20f + (if (glyph != null) 14f else 0f)
-        if (x + w > limit) return x
-        val b = LayoutBounds(x, y, w, 20f)
-        ui.ctx.drawShape(b, ShapeStyle(fill, 10f, 1f, border))
-        var lx = b.x + 10f
-        if (glyph != null) {
-            ui.icon(glyph, lx + 4f, b.y + 10f, 10f, Theme.TEXT_PRIMARY)
-            lx += 14f
-        }
-        ui.text(label, lx, b.y + 6f, 10f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
-        return b.right + 6f
-    }
-
-    /** 播放 / 随机播放热门歌曲 */
-    private fun drawButtons(hero: LayoutBounds, tx: Float, info: SourceArtist) {
+    /** 播放 / 随机播放热门歌曲：上下两个一样宽的按钮；返回占的高度 */
+    private fun drawButtons(x: Float, y: Float, w: Float, info: SourceArtist): Float {
         val songs = info.hotSongs
-        if (songs.isEmpty()) return
-        val by = hero.bottom - 22f - 32f
-        val play = I18n.text("Play")
-        val pb = LayoutBounds(tx, by, ui.width(play, 12f, Theme.FONT_SEMIBOLD) + 52f, 32f)
-        ui.ctx.drawShape(pb.expand(-6f, -4f), ShapeStyle(Color.TRANSPARENT, 16f, shadow = ShadowStyle(RED.copy(a = 0.35f), 16f, Vec2(0f, -3f))))
-        ui.pill(pb, RED, play, "▶") { MusicPlayer.playQueue(songs, 0, null) }
+        if (songs.isEmpty()) return 0f
+        val pb = LayoutBounds(x, y, w, 34f)
+        ui.ctx.drawShape(pb.expand(-8f, -5f), ShapeStyle(Color.TRANSPARENT, 17f, shadow = ShadowStyle(RED.copy(a = 0.35f), 16f, Vec2(0f, -3f))))
+        ui.pill(pb, RED, I18n.text("Play"), "▶") { MusicPlayer.playQueue(songs, 0, null) }
         val shuffle = I18n.text("Shuffle")
-        val sb = LayoutBounds(pb.right + 10f, by, ui.width(shuffle, 12f, Theme.FONT_SEMIBOLD) + 52f, 32f)
-        ui.ctx.drawShape(sb, ShapeStyle(if (ui.hover(sb)) Color(1f, 1f, 1f, 0.12f) else Color(1f, 1f, 1f, 0.07f), 16f, 1f, Color(1f, 1f, 1f, 0.09f)))
-        ui.icon("⇄", sb.x + 20f, sb.y + 16f, 12f, Theme.TEXT_PRIMARY)
-        ui.text(shuffle, sb.x + 32f, sb.y + 16f - 12f * 0.39f - 0.5f, 12f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
+        val sb = LayoutBounds(x, y + 42f, w, 34f)
+        ui.ctx.drawShape(sb, ShapeStyle(if (ui.hover(sb)) Color(1f, 1f, 1f, 0.12f) else Color(1f, 1f, 1f, 0.07f), 17f, 1f, Color(1f, 1f, 1f, 0.09f)))
+        val tw = 18f + ui.width(shuffle, 12f, Theme.FONT_SEMIBOLD)
+        val tx = sb.x + (sb.width - tw) / 2f
+        ui.icon("⇄", tx + 6f, sb.y + 17f, 12f, Theme.TEXT_PRIMARY)
+        ui.text(shuffle, tx + 18f, sb.y + 17f - 12f * 0.39f - 0.5f, 12f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
         ui.hits += sb to { MusicPlayer.playQueue(songs, songs.indices.random(), null) }
+        return 92f
     }
 
     // ---------------------------------------------------------------- 标签栏
@@ -341,7 +346,7 @@ internal class ArtistPage(private val screen: MusicScreen) {
         val tabW = max(104f, tabs.maxOf { (label, count) ->
             ui.width(label, 12f, Theme.FONT_SEMIBOLD) + 28f + (if (count != null) ui.width(count.toString(), 10f, Theme.FONT_SEMIBOLD) + 6f else 0f)
         })
-        val bar = LayoutBounds(page.x + (page.width - tabW * tabs.size - 8f) / 2f, y, tabW * tabs.size + 8f, 32f)
+        val bar = LayoutBounds(page.x, y, tabW * tabs.size + 8f, 32f)
         ui.card(bar, Theme.CARD, 11f)
         if (pillSnap) {
             tabPill.x = tab.toFloat()
@@ -439,8 +444,6 @@ internal class ArtistPage(private val screen: MusicScreen) {
         /** 头像取不出颜色时的主题色：淡白 */
         val NEUTRAL_ACCENT = Color(0.92f, 0.92f, 0.96f, 1f)
         /** 上面大卡片的玻璃 */
-        val HERO_GLASS = Theme.GLASS_SIDEBAR.copy(radius = 26f, frost = 0.7f,
-            shadow = ShadowStyle(Color(0f, 0f, 0f, 0.16f), 22f, Vec2(0f, -5f)))
     }
 }
 

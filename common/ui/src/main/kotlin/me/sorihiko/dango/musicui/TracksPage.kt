@@ -99,7 +99,7 @@ internal class TracksPage(private val screen: MusicScreen) {
     }
 
     fun scroll(wheel: Int, rows: Int) {
-        if (ScreenState.coverView) cfTarget += if (wheel > 0) -1 else 1 else scroll += rows
+        if (tracksPage && ScreenState.coverView) cfTarget += if (wheel > 0) -1 else 1 else scroll += rows
     }
 
     // ---------------------------------------------------------------- 数据
@@ -403,7 +403,7 @@ internal class TracksPage(private val screen: MusicScreen) {
         ui.text(shownText, filterRect.x + 26f, filterRect.y + 8f, 11f, if (placeholder) Theme.TEXT_TERTIARY else Theme.TEXT_PRIMARY)
         ui.hits += filterRect to {
             filterFocused = true
-            screen.sidebar.searchFocused = false
+            screen.top.searchFocused = false
         }
         if (filterText.isNotEmpty()) {
             val xb = LayoutBounds(filterRect.right - 22f, filterRect.y + 4f, 18f, 18f)
@@ -460,7 +460,7 @@ internal class TracksPage(private val screen: MusicScreen) {
 
     /** 按在滚动条上：按在滑块上就拖，按在空白处就把滑块中心跳过去再拖。返回 true 表示按到了 */
     fun scrollbarDown(mx: Int, my: Int): Boolean {
-        if (ScreenState.coverView || sbTotal <= listRows || sbTrack.height <= 0f || !sbTrack.expand(8f, 0f).contains(mx, my)) return false
+        if ((tracksPage && ScreenState.coverView) || sbTotal <= listRows || sbTrack.height <= 0f || !sbTrack.expand(8f, 0f).contains(mx, my)) return false
         val th = thumbOf(sbTrack, sbTotal, listRows)
         sbGrab = if (my >= th.y && my <= th.bottom) my - th.y else th.height / 2f
         sbDragging = true

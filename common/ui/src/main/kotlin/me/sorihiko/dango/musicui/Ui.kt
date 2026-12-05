@@ -14,8 +14,8 @@ import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 
-/** 网易云红：播放器界面的强调色 */
-internal val RED = Color.fromHex("#FF375F")
+/** 播放器界面的强调色：跟着当前歌曲的封面变（见 [Accent]）；名字是以前固定用网易云红时留下的 */
+internal val RED: Color get() = Accent.color
 
 /** 一块可点击区域和点下去要做的事 */
 internal typealias Hit = Pair<LayoutBounds, () -> Unit>
@@ -105,7 +105,11 @@ internal class Ui {
     /** 播放栏上弹出的小面板（变速变调 / 均衡器 / 加到歌单 / 音质）：画它下面的东西时，鼠标在这里也不算悬停 */
     var popup: LayoutBounds? = null
 
-    fun hover(b: LayoutBounds) = b.contains(mx, my) && occluder?.contains(mx, my) != true && popup?.contains(mx, my) != true
+    /** 顶栏弹出的浮层（音源菜单、歌单下拉）：同样挡住下面内容的悬停 */
+    val blockers = ArrayList<LayoutBounds>()
+
+    fun hover(b: LayoutBounds) = b.contains(mx, my) && occluder?.contains(mx, my) != true && popup?.contains(mx, my) != true &&
+        blockers.none { it.contains(mx, my) }
 
     /** 对齐到屏幕像素：逻辑坐标 × 缩放取整再换回来 */
     fun snap(v: Float): Float {
@@ -136,6 +140,25 @@ internal class Ui {
             val top = min(y1, y2); val bottom = max(y1, y2)
             card(LayoutBounds(x - t / 2f, top - t / 2f, t, bottom - top + t), color, t / 2f)
         }
+    }
+
+    /**
+     * 画一条从 (x1, y1) 到 (x2, y2)、粗 [thick] 的线（图标用）：两头各多出半个线宽做成胶囊，
+     * 相邻线段在接缝处自然重叠成圆角；水平 / 竖直的线对齐到屏幕像素
+     */
+    fun line(x1: Float, y1: Float, x2: Float, y2: Float, thick: Float, color: Color) {
+        if (abs(y1 - y2) < 0.01f || abs(x1 - x2) < 0.01f) {
+            crispLine(x1, y1, x2, y2, thick, color)
+            return
+        }
+        val len = Math.hypot((x2 - x1).toDouble(), (y2 - y1).toDouble()).toFloat()
+        val ang = Math.toDegrees(Math.atan2((y2 - y1).toDouble(), (x2 - x1).toDouble())).toFloat()
+        ctx.pushTranslate((x1 + x2) / 2f, (y1 + y2) / 2f, 0f)
+        ctx.pushRotate(ang, 0f, 0f, 1f)
+        val full = len + thick
+        card(LayoutBounds(-full / 2f, -thick / 2f, full, thick), color, thick / 2f)
+        ctx.popTransform()
+        ctx.popTransform()
     }
 
     fun card(b: LayoutBounds, color: Color, radius: Float = 10f) =

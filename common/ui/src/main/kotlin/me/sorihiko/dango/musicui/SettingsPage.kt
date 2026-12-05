@@ -104,7 +104,19 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
     private var copiedAt = 0L
 
     // 标签切换：红色选中块的位置（会被拉长一点，像液体）、内容过渡的进度、从哪个标签切过来、旧标签的滚动位置
-    private val tabPill = Spring(300f, 23f, ScreenState.settingsTab.toFloat())
+    // 左边的分类栏：点一个分组跳过去，选中块跟着右边滚到哪一组走
+    private val railPill = JellyPill()
+    private var railRect = LayoutBounds()
+    private var railTarget = 0f
+    private var railPos = 0f
+    /** 点分类栏要跳去的分组：等这一帧排好版再滚过去；[jumpSnap] = 刚切了标签，直接到位 */
+    private var jumpTo: Group? = null
+    private var jumpSnap = false
+    /** 点了分类之后一直亮着它，直到自己滚动为止 */
+    private var pinned: Group? = null
+    /** 跳过去的那一组边框亮一下 */
+    private var flashGroup: Group? = null
+    private var flashAt = 0L
     private val tabFade = Spring(210f, 24f, 1f)
     private var tabFrom = -1
     private var tabFromPos = 0f
@@ -136,9 +148,16 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
     fun resetScroll() {
         target = 0f
         pos = 0f
+        pinned = null
     }
 
     fun scroll(wheel: Int) {
+        // 鼠标在分类栏上：滚的是分类栏
+        if (railRect.contains(ui.mx, ui.my)) {
+            railTarget += if (wheel > 0) -90f else 90f
+            return
+        }
+        pinned = null
         target = (target + (if (wheel > 0) -60f else 60f) * (if (DangoClient.platform.ctrlDown) 4f else 1f)).coerceIn(0f, maxScroll)
     }
 
@@ -303,7 +322,6 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         ui.headerAnim {
             ui.text(I18n.text("Settings"), page.x, page.y, 22f, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
             ui.text(I18n.text("Changes apply instantly and are saved automatically"), page.x, page.y + 30f, 11f, Theme.TEXT_SECONDARY, Theme.FONT_SEMIBOLD)
-            drawTabs(page)
         }
 
         var top = page.y + 54f
@@ -313,13 +331,37 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
             drawUpdate(LayoutBounds(page.x, top, page.width - 12f, 40f), update)
             top += 50f
         }
-        val view = LayoutBounds(page.x, top, page.width, page.bottom - top)
-        area = view
+        // 左边一列分类（只到胶囊上面），右边是当前标签的各组设置
+        val railW = kotlin.math.min(196f, page.width * 0.26f)
+        val rail = LayoutBounds(page.x, top, railW, max(60f, page.bottom - ui.bottomInset + 6f - top))
+        val view = LayoutBounds(rail.right + 18f, top, page.right - rail.right - 18f, page.bottom - top)
+        area = LayoutBounds(page.x, top, page.width, page.bottom - top)
         val tab = ScreenState.settingsTab.coerceIn(0, tabs.size - 1)
-        val contentH = layoutHeight(tabs[tab], view)
+        val groups = tabs[tab]
+        val placed = layout(groups, view)
+        val contentH = layoutHeight(groups, view)
         maxScroll = max(0f, contentH + ui.bottomInset - view.height)
         target = target.coerceIn(0f, maxScroll)
         pos = pos.coerceIn(0f, maxScroll)
+
+        // 点了分类：滚到那一组，那一组的边框亮一下（刚切了标签就直接到位，新内容本来就是滑进来的）
+        jumpTo?.let { g ->
+            val i = groups.indexOf(g)
+            if (i >= 0) {
+                target = placed[i].second.coerceIn(0f, maxScroll)
+                if (jumpSnap) pos = target
+                flashGroup = g
+                flashAt = System.currentTimeMillis()
+            }
+            jumpTo = null
+            jumpSnap = false
+        }
+        // 分类栏里亮着的：刚点的那个；自己滚动之后是现在最靠上的那一组
+        val current = pinned?.takeIf { it in groups } ?: groups.indices
+            .filter { placed[it].second + placed[it].third > pos + 28f }
+            .minWithOrNull(compareBy<Int>({ placed[it].second }, { placed[it].first }))
+            ?.let { groups[it] }
+        drawRail(rail, current)
 
         // 切标签：旧内容往一边滑走淡出，新内容从另一边滑进来淡入（弹簧，略带回弹）
         val t = tabFade.tick(1f)
@@ -334,10 +376,10 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
                 ui.shifted(-dir * 36f * t.coerceIn(0f, 1f), 0f, out) { drawTab(tabs[from], view, tabFromPos, animate = false) }
                 while (ui.hits.size > keep) ui.hits.removeAt(ui.hits.size - 1)
             }
-            ui.shifted(dir * 36f * (1f - t), 0f, t.coerceIn(0f, 1f)) { drawTab(tabs[tab], view, pos, animate = false) }
+            ui.shifted(dir * 36f * (1f - t), 0f, t.coerceIn(0f, 1f)) { drawTab(groups, view, pos, animate = false) }
         } else {
             tabFrom = -1
-            drawTab(tabs[tab], view, pos, animate = true)
+            drawTab(groups, view, pos, animate = true)
         }
         ui.endClip()
 
@@ -525,7 +567,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
 
     /** 每组的位置：列号、在列里的 y、高度 */
     private fun layout(groups: List<Group>, view: LayoutBounds): List<Triple<Int, Float, Float>> {
-        val cols = if (view.width >= 560f) 2 else 1
+        val cols = if (view.width >= 700f) 2 else 1
         val colY = FloatArray(cols)
         return groups.map { g ->
             val h = headH + g.rows.size * rowH + 6f
@@ -542,7 +584,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
 
     /** 画一个标签的全部分组；[animate] 时每组按进页面的时间依次升起 */
     private fun drawTab(groups: List<Group>, view: LayoutBounds, scroll: Float, animate: Boolean) {
-        val cols = if (view.width >= 560f) 2 else 1
+        val cols = if (view.width >= 700f) 2 else 1
         val colW = (view.width - 12f - gap * (cols - 1)) / cols
         val placed = layout(groups, view)
         groups.forEachIndexed { gi, g ->
@@ -569,44 +611,81 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         }
     }
 
-    /** 标签：Lyrics / Music & HUD。红色选中块用弹簧滑过去，滑动时被拉长一点；文字颜色跟着渐变 */
-    private fun drawTabs(page: LayoutBounds) {
-        val names = listOf(I18n.text("Lyrics"), I18n.text("Music & HUD"))
-        val tabW = 104f
-        val bar = LayoutBounds(page.right - tabW * names.size - 8f, page.y + 2f, tabW * names.size + 8f, 32f)
-        ui.card(bar, Theme.CARD, 11f)
-        val p = tabPill.tick(ScreenState.settingsTab.toFloat())
-        names.forEachIndexed { i, _ ->
-            val b = LayoutBounds(bar.x + 4f + i * tabW, bar.y + 4f, tabW, 24f)
-            if (i != ScreenState.settingsTab && ui.hover(b)) ui.card(b, Theme.CARD_HOVER, 8f)
-        }
-        val stretch = kotlin.math.min(18f, kotlin.math.abs(tabPill.v) * 6f)
-        val px = bar.x + 4f + p.coerceIn(-0.06f, names.size - 0.94f) * tabW - (if (tabPill.v > 0f) stretch else 0f)
-        ui.ctx.drawShape(LayoutBounds(px, bar.y + 4f, tabW + stretch, 24f), ShapeStyle(RED, 8f))
-        names.forEachIndexed { i, n ->
-            val b = LayoutBounds(bar.x + 4f + i * tabW, bar.y + 4f, tabW, 24f)
-            val on = (1f - kotlin.math.abs(p - i)).coerceIn(0f, 1f)
-            val w = ui.width(n, 12f, Theme.FONT_SEMIBOLD)
-            ui.text(n, b.x + (b.width - w) / 2f, b.y + 12f - 12f * 0.39f - 0.5f, 12f,
-                mixColor(Theme.TEXT_SECONDARY, Theme.TEXT_PRIMARY, on), Theme.FONT_SEMIBOLD)
-            ui.hits += b to {
-                if (ScreenState.settingsTab != i) {
-                    commitEdit()
-                    tabFrom = ScreenState.settingsTab
-                    tabFromPos = pos
-                    tabFade.x = 0f
-                    tabFade.v = 0f
-                    ScreenState.settingsTab = i
-                    resetScroll()
-                    bindingKey = null
+    /**
+     * 左边的分类栏：Lyrics / Music & HUD 两段，下面是各自的分组。点一个分组跳到它
+     * （不在当前标签就先切过去）；选中块是一块"果冻"玻璃，跟着右边滚到哪一组走
+     */
+    private fun drawRail(rail: LayoutBounds, current: Group?) {
+        ui.card(rail, Theme.CARD, 18f)
+        railRect = rail
+        val inner = LayoutBounds(rail.x + 4f, rail.y + 8f, rail.width - 8f, rail.height - 16f)
+        val names = listOf("Lyrics", "Music & HUD")
+        val headH = 26f
+        val itemH = 30f
+        val total = tabs.sumOf { (headH + it.size * itemH).toDouble() }.toFloat()
+        val railMax = max(0f, total - inner.height)
+        railTarget = railTarget.coerceIn(0f, railMax)
+        railPos = ui.approach(railPos, railTarget, 70f).coerceIn(0f, railMax)
+
+        ui.beginClip(inner)
+        railPill.draw(ui, inner.x, inner.width)
+        var y = inner.y - railPos
+        tabs.forEachIndexed { ti, groups ->
+            ui.text(I18n.text(names[ti]).uppercase(java.util.Locale.ROOT), inner.x + 10f, y + 11f, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
+            y += headH
+            for (g in groups) {
+                val b = LayoutBounds(inner.x, y, inner.width, itemH - 2f)
+                val active = g === current
+                if (active) {
+                    railPill.aim(g.title, b)
+                    // 选中的那一项被滚出去了：把它滚回看得见的地方（鼠标在分类栏上自己滚的时候不抢）
+                    if (!rail.contains(ui.mx, ui.my)) {
+                        // 按滚动停下来之后它会在的位置算（现在画的位置还在追目标，按它算会一帧一帧越加越多）
+                        val ty = b.y + railPos - railTarget
+                        if (ty < inner.y) railTarget -= inner.y - ty
+                        else if (ty + b.height > inner.bottom) railTarget += ty + b.height - inner.bottom
+                    }
+                } else if (ui.hover(b) && inner.contains(ui.mx, ui.my)) {
+                    ui.card(b, Theme.CARD_HOVER, 10f)
                 }
+                // 带开关的分组（Song card、灵动岛）：关着的时候名字后面一个灰点，开着是绿点
+                if (g.toggle) {
+                    ui.ctx.drawShape(LayoutBounds(b.right - 16f, b.y + b.height / 2f - 3f, 6f, 6f),
+                        ShapeStyle(if (g.owner.enabled) Theme.GREEN else Theme.TRACK, 3f))
+                }
+                ui.text(ui.trim(I18n.text(g.title), b.width - 34f, 12f), b.x + 12f, b.y + 9f, 12f,
+                    if (active) Theme.TEXT_PRIMARY else Theme.TEXT_SECONDARY, if (active) Theme.FONT_SEMIBOLD else Theme.FONT_REGULAR)
+                ui.hits += b.intersect(inner) to { jump(ti, g) }
+                y += itemH
             }
         }
+        ui.endClip()
+    }
+
+    /** 跳到某个分组：不在当前标签就先切过去 */
+    private fun jump(tabIndex: Int, g: Group) {
+        commitEdit()
+        bindingKey = null
+        if (ScreenState.settingsTab != tabIndex) {
+            tabFrom = ScreenState.settingsTab
+            tabFromPos = pos
+            tabFade.x = 0f
+            tabFade.v = 0f
+            ScreenState.settingsTab = tabIndex
+            jumpSnap = true
+        }
+        jumpTo = g
+        pinned = g
     }
 
     private fun drawGroup(b: LayoutBounds, g: Group, clip: LayoutBounds, rowH: Float, headH: Float) {
         val ctx = ui.ctx
         ctx.drawShape(b, ShapeStyle(Color(1f, 1f, 1f, 0.05f), 14f))
+        // 从分类栏跳过来的那一组：边框亮一下再淡掉
+        if (g === flashGroup) {
+            val f = (1f - (System.currentTimeMillis() - flashAt) / 1100f).coerceIn(0f, 1f)
+            if (f > 0f) ctx.drawShape(b, ShapeStyle(RED.copy(a = 0.10f * f), 14f, 1.5f, RED.copy(a = f))) else flashGroup = null
+        }
         val x = b.x + 14f
         val iw = b.width - 28f
         val title = I18n.text(g.title)
@@ -827,7 +906,9 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
 
     /** 重置优先于鼠标录制，避免点击重置时反而绑定成鼠标左键。 */
     fun resetKeyAt(x: Int, y: Int): Boolean {
-        val hit = keyResetButtons.firstOrNull { it.first.contains(x, y) } ?: return false
+        // 只有"重置"按钮是鼠标下面最上层的东西时才算：被胶囊、菜单盖住的不算
+        val top = ui.hits.firstOrNull { it.first.contains(x, y) } ?: return false
+        val hit = keyResetButtons.firstOrNull { it === top } ?: return false
         commitEdit()
         screen.blurTextFields()
         hit.second.invoke()

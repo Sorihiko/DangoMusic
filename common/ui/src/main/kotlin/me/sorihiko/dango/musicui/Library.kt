@@ -15,7 +15,8 @@ import me.sorihiko.dango.music.SourceArtist
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
-internal enum class Page { HOME, CHARTS, PLAYLIST, SEARCH, QUEUE, PARTY, SETTINGS, ARTIST }
+/** HOME = 主页（问候、正在播放、快捷入口…），RECOMMEND = 推荐歌单墙 */
+internal enum class Page { HOME, RECOMMEND, CHARTS, PLAYLIST, SEARCH, QUEUE, PARTY, SETTINGS, ARTIST }
 
 /** 点进歌手页、从歌手页点进专辑之前的界面，返回时一层层退回去 */
 internal class PageSnapshot(
@@ -24,6 +25,7 @@ internal class PageSnapshot(
     val backPage: Page?,
     val artist: ArtistRef?,
     val lastQuery: String,
+    val libraryMode: Boolean,
 )
 
 /** 关掉播放器再打开时还保留的界面状态 */
@@ -34,6 +36,12 @@ internal object ScreenState {
     var settingsBack = Page.HOME
     var backPage: Page? = null
     var opened: NeteasePlaylist? = null
+    /** 歌单页是从"歌单"标签进来的：左边显示自己的歌单列表（从主页 / 排行榜 / 歌手页点进去的歌单不显示） */
+    var libraryMode = false
+    /** "歌单"标签上次看的歌单：再点标签时回到它 */
+    var lastLibrary: NeteasePlaylist? = null
+    /** "正在播放"页是不是展开着 */
+    var nowPlaying = false
     /** 歌单页显示方式：false = 列表，true = 封面墙 */
     var coverView = false
     var lastQuery = ""
@@ -69,6 +77,9 @@ internal object Library {
     @Volatile var charts: List<NeteasePlaylist>? = null
         private set
     @Volatile var chartsLoading = false
+        private set
+    /** 排行榜上次读失败的时间（0 = 没失败过）：主页的封面架按它隔一阵再试，换账号 / 音源时清零 */
+    @Volatile var chartsFailedAt = 0L
         private set
     @Volatile var searchResults: List<NeteaseTrack>? = null
         private set
@@ -132,7 +143,12 @@ internal object Library {
         worker.execute {
             var error = ""
             val result = try { request.api.charts() } catch (e: Exception) { error = publicError(e); emptyList() }
-            publish(request) { charts = if (error.isEmpty()) result else null; chartsLoading = false; if (error.isNotEmpty()) status = error }
+            publish(request) {
+                charts = if (error.isEmpty()) result else null
+                chartsLoading = false
+                chartsFailedAt = if (error.isEmpty()) 0L else System.currentTimeMillis()
+                if (error.isNotEmpty()) status = error
+            }
         }
     }
     /** [refresh] = 已经有缓存也在后台重拉一次（先照旧显示缓存，拉到了再换） */
@@ -212,13 +228,16 @@ internal object Library {
         }
     }
     @Synchronized fun refreshAll() {
+        // 换了账号（登录 / 退出 / 换音源）："歌单"标签上次看的歌单作废；正开着的话等新的歌单读到再打开第一个
+        ScreenState.lastLibrary = null
+        if (ScreenState.page == Page.PLAYLIST && ScreenState.libraryMode) ScreenState.opened = null
         generation++
         searchSerial++
         source = MusicSources.selected
         playlists = emptyList(); playlistsLoading = false
         tracksCache.clear(); tracksLoading.clear(); tracksFailed.clear(); trackProgress.clear()
         recommend = null; recommendLoading = false
-        charts = null; chartsLoading = false
+        charts = null; chartsLoading = false; chartsFailedAt = 0L
         searchResults = null; searching = false; searchError = ""; status = ""
         reloadPlaylists()
         loadRecommend()

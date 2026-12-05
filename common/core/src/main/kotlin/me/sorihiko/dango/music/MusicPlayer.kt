@@ -85,7 +85,10 @@ object MusicPlayer {
         return best
     }
 
-    private fun clearBeats() = synchronized(beats) { beats.clear() }
+    private fun clearBeats() {
+        synchronized(beats) { beats.clear() }
+        Spectrum.clear()
+    }
 
     /** 最近检测到的鼓点：[0] 时间（歌曲内 ms），[1] 强度 0..1，从早到晚 */
     fun beatSnapshot(): Array<FloatArray> = synchronized(beats) {
@@ -665,6 +668,8 @@ object MusicPlayer {
                     }
                     lastBeatMs = decodedMs
                 }
+                // 频谱（播放器界面的可视化）
+                Spectrum.push(decodedMs.toLong(), pcm, len, ch, frame.rate)
                 avgEnergy = if (avgEnergy == 0f) energy else avgEnergy + (energy - avgEnergy) * (frameMs / 1000f).coerceAtMost(1f)
                 decodedMs += frameMs
                 // 音量均衡、环境音效（水下变闷、洞穴回声……）在鼓点检测之后加，不影响节奏判断
