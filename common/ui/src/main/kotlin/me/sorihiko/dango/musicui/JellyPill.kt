@@ -69,7 +69,7 @@ internal class JellyPill {
         }
         if (alpha > 0.01f && bot - top > 2f) {
             ui.ctx.pushOpacity(alpha)
-            ui.ctx.drawGlass(LayoutBounds(x, top, width, bot - top), Theme.GLASS_SELECTION)
+            Theme.drawSelection(ui.ctx, LayoutBounds(x, top, width, bot - top), 12f)
             ui.ctx.popOpacity()
         }
     }

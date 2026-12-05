@@ -49,6 +49,11 @@ internal class Ui {
 
     /** 这一帧登记的点击区域，按登记顺序优先 */
     val hits = mutableListOf<Hit>()
+    /**
+     * 右键能弹菜单的区域（歌曲列表的行）：和 [hits] 里的某一项是同一个 LayoutBounds 对象。
+     * 右键时先按 [hits] 找到最上面的区域，是这里登记过的才弹菜单，所以被胶囊、面板盖住的行不会弹
+     */
+    val rightHits = mutableListOf<Hit>()
 
     /** 中英混排：英文用菜单字体，中日韩 / 符号用系统字体（玻璃层画完后统一画） */
     val mt = MixedText()
@@ -90,6 +95,24 @@ internal class Ui {
     fun endClip() {
         mt.clip = null
         ctx.noScissor()
+    }
+
+    /** 这一帧的整体透明度（打开 / 关闭播放器的淡入淡出），[flushTextNow] 重新压回去时用 */
+    var alpha = 1f
+
+    /**
+     * 中日韩文字平时记下来、一层画完才统一画，所以总在这一层所有形状的上面。
+     * 要让后面画的形状盖住前面的字（主页背景的字垫在播放台下面），先调这个把记下的字画掉。
+     * 只能在最外层调用：变换栈上只有整体缩放和整体透明度（[alpha]）
+     */
+    fun flushTextNow() {
+        ctx.popOpacity()
+        ctx.popTransform()
+        ctx.noScissor()
+        mt.flush(scale)
+        ctx.pushScale(scale, scale, 1f)
+        ctx.pushOpacity(alpha)
+        mt.clip?.let { scissor(it) }
     }
 
     // ---------------------------------------------------------------- 图形 / 控件

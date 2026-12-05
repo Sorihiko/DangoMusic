@@ -31,7 +31,7 @@ internal class PageSnapshot(
 /** 关掉播放器再打开时还保留的界面状态 */
 internal object ScreenState {
     var page = Page.HOME
-    /** 设置页：0 = Lyrics，1 = Music & HUD；以及从哪一页点进来的 */
+    /** 设置页：左边分类栏选中的是第几类（SettingsPage.sections 的下标：通用、播放、3D 歌词……）；以及从哪一页点进来的 */
     var settingsTab = 0
     var settingsBack = Page.HOME
     var backPage: Page? = null
@@ -40,6 +40,8 @@ internal object ScreenState {
     var libraryMode = false
     /** "歌单"标签上次看的歌单：再点标签时回到它 */
     var lastLibrary: NeteasePlaylist? = null
+    /** "歌单"标签左边列表看的是哪一组：0 = 自己创建的，1 = 收藏的歌单，2 = 收藏的专辑 */
+    var libraryTab = 0
     /** "正在播放"页是不是展开着 */
     var nowPlaying = false
     /** 歌单页显示方式：false = 列表，true = 封面墙 */
@@ -78,9 +80,16 @@ internal object Library {
         private set
     @Volatile var chartsLoading = false
         private set
-    /** 排行榜上次读失败的时间（0 = 没失败过）：主页的封面架按它隔一阵再试，换账号 / 音源时清零 */
-    @Volatile var chartsFailedAt = 0L
+    /** 收藏的专辑（第一次切到"专辑"那一组时才读） */
+    @Volatile var albums: List<NeteasePlaylist>? = null
         private set
+    @Volatile var albumsLoading = false
+        private set
+    /** 上次读失败了：不再每帧自动重读，等用户再点一次"专辑" */
+    @Volatile var albumsFailed = false
+        private set
+    /** 读专辑失败时显示的提示：重读成功了把它撤掉（如果还没被别的提示换掉） */
+    private var albumsError = ""
     @Volatile var searchResults: List<NeteaseTrack>? = null
         private set
     @Volatile var searching = false
@@ -146,8 +155,26 @@ internal object Library {
             publish(request) {
                 charts = if (error.isEmpty()) result else null
                 chartsLoading = false
-                chartsFailedAt = if (error.isEmpty()) 0L else System.currentTimeMillis()
                 if (error.isNotEmpty()) status = error
+            }
+        }
+    }
+    /** [retry] = 上次失败了也再读一次（用户点了"专辑"） */
+    @Synchronized fun loadAlbums(retry: Boolean = false) {
+        if (albums != null || albumsLoading || (albumsFailed && !retry)) return
+        val request = request()
+        if (!request.api.hasSavedAlbums) return
+        albumsLoading = true
+        worker.execute {
+            var error = ""
+            val result = try { request.api.savedAlbums() } catch (e: Exception) { error = publicError(e); emptyList() }
+            publish(request) {
+                albums = if (error.isEmpty()) result else null
+                albumsFailed = error.isNotEmpty()
+                albumsLoading = false
+                if (error.isNotEmpty()) status = error
+                else if (albumsError.isNotEmpty() && status == albumsError) status = ""
+                albumsError = error
             }
         }
     }
@@ -221,6 +248,10 @@ internal object Library {
         worker.execute {
             val list = try { request.api.playlists() } catch (_: Exception) { emptyList() }
             publish(request) { if (list.isNotEmpty()) playlists = list }
+            if (albums != null && request.api.hasSavedAlbums) {
+                val saved = try { request.api.savedAlbums() } catch (_: Exception) { null }
+                publish(request) { if (saved != null) albums = saved }
+            }
             for (id in ids) {
                 val tracks = try { request.api.playlistTracks(id) } catch (_: Exception) { emptyList() }
                 publish(request) { if (tracks.isNotEmpty()) tracksCache[id] = tracks }
@@ -237,11 +268,13 @@ internal object Library {
         playlists = emptyList(); playlistsLoading = false
         tracksCache.clear(); tracksLoading.clear(); tracksFailed.clear(); trackProgress.clear()
         recommend = null; recommendLoading = false
-        charts = null; chartsLoading = false; chartsFailedAt = 0L
+        charts = null; chartsLoading = false
+        albums = null; albumsLoading = false; albumsFailed = false
         searchResults = null; searching = false; searchError = ""; status = ""
         reloadPlaylists()
         loadRecommend()
         if (ScreenState.page == Page.CHARTS) loadCharts()
+        if (ScreenState.libraryTab == 2) loadAlbums()
     }
 
     fun showStatus(message: String) { status = message }

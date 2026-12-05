@@ -4,7 +4,6 @@ Choose the player interface language	选择播放器界面语言
 Settings	设置
 Changes apply instantly and are saved automatically	修改立即生效并自动保存
 Lyrics	歌词
-Music & HUD	音乐与 HUD
 Player	播放器
 Playback	播放设置
 Hotkeys	快捷键
@@ -95,6 +94,8 @@ Expand to show the song on track change or pause	切歌或暂停时展开显示�
 Island size	灵动岛大小
 Notify time	通知时长
 How long song notifications stay (seconds)	歌曲通知的显示时间（秒）
+Avoid boss bar	避开 Boss 血条
+Leave room for the boss bar at the top; turn off to move it all the way up	顶上留出 Boss 血条的位置；关掉后能放到最顶上
 Home	首页
 Charts	排行榜
 Now Playing	正在播放
@@ -450,6 +451,14 @@ Play in order	顺序播放
 Add to playlist	加到歌单
 Loading playlists…	正在读取歌单…
 No playlists of your own yet	还没有自己建的歌单
+Play next	下一首播放
+Add to play queue	加到播放列表
+Copy link	复制链接
+Will play next	将在下一首播放
+This song is playing now	正在放这首歌
+Added to the play queue	已加到播放列表
+Already in the play queue	已经在播放列表里了
+Link copied	已复制链接
 Added to %s	已添加到 %s
 Already in %s	已经在 %s 里了
 This source cannot add songs to playlists.	这个音源不能往歌单里加歌。
@@ -485,11 +494,33 @@ Good evening	晚上好
 Up late	夜深了
 , 	，
 Browse recommendations	看看推荐
-Up next	接下来播放
-The queue is empty	队列是空的
-Liked songs	我喜欢的
-See all	查看全部
 Pick something to play	选点什么来听
 Play liked songs	播放我喜欢的
-Shortcuts	快捷入口
-Shuffle is on	随机播放中
+General	通用
+Language and updates	语言和更新
+Interface	界面
+Volume, quality and sound effects	音量、音质和音效
+Volume and quality	音量和音质
+Floating in the world	飘在世界里
+Lyrics along the screen edge	沿着屏幕边缘排开
+Creatures bounce to the beat	生物跟着节拍弹跳
+On-screen	屏幕显示
+Song card, song info and island	歌曲卡片、歌曲信息、灵动岛
+Control the player from the game	在游戏里控制播放器
+Lyric effects	歌词特效
+Glow and animation for 3D lyrics	3D 歌词的发光和动画
+And 	还有 
+ more	 人
+ALBUM	专辑
+Go to album	查看专辑
+Unknown album	未知专辑
+Created	创建
+Subscribed	收藏
+No playlists created yet	还没有自己创建的歌单
+No subscribed playlists	还没有收藏的歌单
+No saved albums	还没有收藏的专辑
+Saved albums aren't available for this source	这个音源暂不支持收藏的专辑
+Could not read your saved albums. Please retry.	没能读到收藏的专辑，请重试。
+Filter albums...	筛选专辑…
+QQ Music daily picks are unavailable. Please retry.	暂时读不到 QQ 音乐的每日推荐，请重试。
+Kugou playlist is unavailable. Please retry.	读不到这个酷狗歌单，请重试。

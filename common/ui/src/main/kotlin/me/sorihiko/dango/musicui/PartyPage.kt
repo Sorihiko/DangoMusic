@@ -103,9 +103,18 @@ internal class PartyPage(private val screen: MusicScreen) {
             val list = ListenParty.members
             ui.text(I18n.text("IN THIS ROOM · ") + list.size, x, y, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
             y += 18f
+            // 人多、窗口矮时只列得下几位就列几位（最多 10 位），剩下的写"还有 N 人"，
+            // 免得下面的离开 / 重新同步按钮和房主开关被挤到胶囊后面、超出页面点不到
+            val below = 10f + 50f + (if (role == ListenParty.Role.HOST) 36f else 0f) + 32f + 24f
+            val limit = area.bottom - below
+            var drawn = 0
             for (m in list.take(10)) {
                 val failed = m.failedTrack.isNotEmpty() && m.failedTrack == me.sorihiko.dango.music.MusicPlayer.current?.key
-                val row = LayoutBounds(x, y, 320f, if (failed) 52f else 34f)
+                val rh = if (failed) 52f else 34f
+                // 不是最后一位时还要给"还有 N 人"那一行留地方；一位都放不下就不列（按钮不能被挤出去）
+                if (y + rh + (if (drawn < list.size - 1) 22f else 0f) > limit) break
+                drawn++
+                val row = LayoutBounds(x, y, 320f, rh)
                 ui.card(row, Theme.CARD, 10f)
                 val av = LayoutBounds(row.x + 8f, row.y + 6f, 22f, 22f)
                 ctx.drawShape(av, ShapeStyle(if (m.uid == ListenParty.hostUid) RED else Theme.TRACK, 11f))
@@ -119,6 +128,10 @@ internal class PartyPage(private val screen: MusicScreen) {
                     ui.text(I18n.text("HOST"), hb.x + (hb.width - ui.width(I18n.text("HOST"), 9f, Theme.FONT_SEMIBOLD)) / 2f, hb.y + 5f, 9f, RED, Theme.FONT_SEMIBOLD)
                 }
                 y += row.height + 6f
+            }
+            if (drawn in 1 until list.size) {
+                ui.text(I18n.text("And ") + (list.size - drawn) + I18n.text(" more"), x + 4f, y + 2f, 11f, Theme.TEXT_TERTIARY, Theme.FONT_MEDIUM)
+                y += 22f
             }
             y += 10f
             ui.pill(LayoutBounds(x, y, 140f, 34f), Color(1f, 1f, 1f, 0.12f), if (role == ListenParty.Role.HOST) I18n.text("Close room") else I18n.text("Leave room")) {

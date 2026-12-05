@@ -4,10 +4,8 @@ import me.sorihiko.dango.i18n.I18n
 import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.SoundTuning
 import me.sorihiko.dango.ui.LayoutBounds
-import me.sorihiko.dango.ui.ShadowStyle
 import me.sorihiko.dango.ui.ShapeStyle
 import me.sorihiko.dango.ui.Theme
-import me.sorihiko.dango.ui.Vec2
 import me.sorihiko.dango.utils.Color
 import kotlin.math.abs
 import kotlin.math.max
@@ -88,7 +86,7 @@ internal class TunePanel(private val ui: Ui) {
         val p = LayoutBounds(right - w, bar.y - 10f - h + (1f - a) * 10f, w, h)
         panelRect = p
         ctx.pushOpacity(a)
-        ctx.drawGlass(p, PANEL_GLASS)
+        Theme.drawPanel(ctx, p, 22f)
         val x0 = p.x + 18f
         val x1 = p.right - 18f
 
@@ -224,4 +222,3 @@ internal class TunePanel(private val ui: Ui) {
     }
 }
 
-private val PANEL_GLASS = Theme.GLASS_SIDEBAR.copy(radius = 22f, shadow = ShadowStyle(Color(0f, 0f, 0f, 0.22f), 20f, Vec2(0f, -4f)))

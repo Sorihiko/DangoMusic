@@ -3,7 +3,6 @@ package me.sorihiko.dango.musicui
 import me.sorihiko.dango.i18n.I18n
 
 import me.sorihiko.dango.DangoClient
-import me.sorihiko.dango.music.CloudDrives
 import me.sorihiko.dango.music.CoverCache
 import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.MusicScreen
@@ -13,12 +12,10 @@ import me.sorihiko.dango.music.NativeAccounts
 import me.sorihiko.dango.music.NeteaseApi
 import me.sorihiko.dango.party.ListenParty
 import me.sorihiko.dango.platform.Keys
-import me.sorihiko.dango.ui.GlassStyle
 import me.sorihiko.dango.ui.LayoutBounds
 import me.sorihiko.dango.ui.ShadowStyle
 import me.sorihiko.dango.ui.ShapeStyle
 import me.sorihiko.dango.ui.Theme
-import me.sorihiko.dango.ui.Vec2
 import me.sorihiko.dango.utils.Color
 
 import kotlin.math.max
@@ -27,7 +24,7 @@ import kotlin.math.min
 /**
  * 顶栏：左边是标签（主页 · 推荐 · 排行榜 · 歌单 · 一起听），右边是搜索框、账号 / 音源、设置。
  * 选中的标签下面有一块"果冻"玻璃：左右两条边分开动，前面那条边快、后面那条慢，拉伸着滑过去。
- * 浮层（音源菜单、鼠标停在"歌单"上弹出的歌单下拉）在内容画完之后由 [drawOverlays] 画，才能盖在内容上面。
+ * 浮层（音源菜单）在内容画完之后由 [drawOverlays] 画，才能盖在内容上面。
  */
 internal class TopBar(private val screen: MusicScreen) {
     private val ui = screen.ui
@@ -78,35 +75,13 @@ internal class TopBar(private val screen: MusicScreen) {
 
     private val menuVisible: Boolean get() = menuOpen || sw > 0.004f || sh > 0.004f
 
-    // 歌单下拉：鼠标停在"歌单"标签上弹出，移开收起；点了一项之后要等鼠标离开才会再弹
-    private var libTab = LayoutBounds()
-    private val dropA = Spring(300f, 24f)
-    private var dropSuppressed = false
-    private var dropScroll = 0f
-    private var dropPos = 0f
-    private var dropRect = LayoutBounds()
-
     /** 浮层这一帧占的地方（画内容时鼠标在这些地方不算悬停） */
     fun overlayRects(out: MutableList<LayoutBounds>) {
         if (menuVisible) out += menuFull()
-        if (dropRect.width > 0f) out += dropRect
     }
 
     private val MENU_ITEM_H = 30f
 
-    /** 浮层的液态玻璃：比窗口更暗、更磨砂，保证上面的字看得清 */
-    private val MENU_GLASS = GlassStyle(
-        radius = 14f,
-        tint = Color(0.05f, 0.05f, 0.07f, 0.55f),
-        maxLuma = 0.22f,
-        saturation = 1.4f,
-        frost = 0.9f,
-        refraction = 12f,
-        bevel = 12f,
-        dispersion = 0.3f,
-        highlight = 1.1f,
-        shadow = ShadowStyle(Color(0f, 0f, 0f, 0.30f), 18f, Vec2(0f, -4f)),
-    )
 
     // ---------------------------------------------------------------- 顶栏本身
 
@@ -166,10 +141,7 @@ internal class TopBar(private val screen: MusicScreen) {
         tab("home", I18n.text("Home"), origin == Page.HOME, false) { screen.go(Page.HOME) }
         tab("rec", I18n.text("Recommended"), origin == Page.RECOMMEND, false) { screen.go(Page.RECOMMEND) }
         tab("charts", I18n.text("Charts"), origin == Page.CHARTS, false) { screen.go(Page.CHARTS) }
-        libTab = tab("lib", I18n.text("Playlists"), page == Page.PLAYLIST && s.libraryMode, false) {
-            dropSuppressed = true
-            screen.openLibrary()
-        }
+        tab("lib", I18n.text("Playlists"), page == Page.PLAYLIST && s.libraryMode, false) { screen.openLibrary() }
         val inRoom = ListenParty.role != ListenParty.Role.NONE
         tab("party", if (inRoom) I18n.text("Listen Together · ") + ListenParty.members.size else I18n.text("Listen Together"),
             origin == Page.PARTY, inRoom) { screen.go(Page.PARTY) }
@@ -338,7 +310,7 @@ internal class TopBar(private val screen: MusicScreen) {
             pillAlpha = min(1f, pillAlpha + ui.frameDt / 120f)
             if (pillAlpha > 0.01f && pillR - pillL > 2f) {
                 ui.ctx.pushOpacity(pillAlpha)
-                ui.ctx.drawGlass(LayoutBounds(pillL, tgt.y, pillR - pillL, tgt.height), Theme.GLASS_SELECTION.copy(radius = tgt.height / 2f))
+                Theme.drawSelection(ui.ctx, LayoutBounds(pillL, tgt.y, pillR - pillL, tgt.height), tgt.height / 2f)
                 ui.ctx.popOpacity()
             }
         } else {
@@ -349,9 +321,8 @@ internal class TopBar(private val screen: MusicScreen) {
 
     // ---------------------------------------------------------------- 浮层
 
-    /** 内容画完、重新截过背景之后画：音源菜单和歌单下拉。[panelOpen] = 胶囊上的面板开着（这时不弹歌单下拉，两个会叠在一起） */
-    fun drawOverlays(panelOpen: Boolean) {
-        drawDropdown(panelOpen)
+    /** 内容画完之后画：音源菜单 */
+    fun drawOverlays() {
         if (menuVisible) drawSourceMenu()
     }
 
@@ -395,11 +366,9 @@ internal class TopBar(private val screen: MusicScreen) {
         val h = max(1f, lerp(c.height, full.height, sh))
         val top = lerp(c.y, full.y, sh.coerceIn(0f, 1f))
         val menu = LayoutBounds(full.right - w, top, w, h)
-        // 圆角、斜面和折射跟着当前大小走，小的时候也不会变形
+        // 圆角跟着当前大小走，小的时候也不会变形
         val r = min(14f, menu.height / 2f)
-        val edge = min(12f, min(menu.width, menu.height) / 3f)
-        ctx.drawGlass(menu, MENU_GLASS.copy(radius = r, bevel = edge, refraction = edge))
-        ctx.drawShape(menu, ShapeStyle(Color(0f, 0f, 0f, 0f), r, 1f, Color(1f, 1f, 1f, 0.10f)))
+        Theme.drawPanel(ctx, menu, r)
 
         // 内容在菜单长到一半以后逐行淡入、从上往下落下来；收起时一起淡出
         val content = ((sh - 0.35f) / 0.5f).coerceIn(0f, 1f)
@@ -452,80 +421,6 @@ internal class TopBar(private val screen: MusicScreen) {
         ui.endClip()
         // 菜单里的空白处也算菜单：点了不穿透到下面的内容
         if (interactive) ui.hits += menu to {}
-    }
-
-    /** 歌单下拉：在别的页面上不用先进"歌单"页，停在标签上就能直接换歌单 */
-    private fun drawDropdown(panelOpen: Boolean) {
-        val ctx = ui.ctx
-        val s = ScreenState
-        val list = Library.playlists.filterNot { it.id == CloudDrives.id(MusicSources.selected) }
-        val inTab = libTab.width > 0f && libTab.expand(2f, 8f).contains(ui.mx, ui.my)
-        val inDrop = dropRect.width > 0f && dropRect.expand(6f, 6f).contains(ui.mx, ui.my)
-        if (!inTab && !inDrop) dropSuppressed = false
-        // 已经在"歌单"页（左边就有歌单列表）时不弹
-        val want = list.isNotEmpty() && !dropSuppressed && !menuOpen && !panelOpen && !(s.page == Page.PLAYLIST && s.libraryMode) &&
-            (inTab || (inDrop && dropA.x > 0.5f))
-        val a = dropA.tick(if (want) 1f else 0f)
-        if (a < 0.02f) {
-            dropRect = LayoutBounds()
-            if (!want) { dropScroll = 0f; dropPos = 0f }
-            return
-        }
-        val rowH = 30f
-        val rows = min(list.size, 10)
-        val fullH = rows * rowH + 16f
-        val w = 250f
-        val x = libTab.x - 8f
-        val y = libTab.bottom + 6f
-        val h = max(6f, fullH * a.coerceIn(0f, 1.05f))
-        val rect = LayoutBounds(x, y, w, h)
-        dropRect = if (want) LayoutBounds(x, y, w, fullH) else rect
-        val r = min(14f, h / 2f)
-        val edge = min(12f, h / 3f)
-        ctx.drawGlass(rect, MENU_GLASS.copy(radius = r, bevel = edge, refraction = edge))
-        ctx.drawShape(rect, ShapeStyle(Color(0f, 0f, 0f, 0f), r, 1f, Color(1f, 1f, 1f, 0.10f)))
-
-        val maxScroll = max(0f, (list.size - rows) * rowH)
-        dropScroll = dropScroll.coerceIn(0f, maxScroll)
-        dropPos = ui.approach(dropPos, dropScroll, 70f)
-        val content = ((a - 0.4f) / 0.5f).coerceIn(0f, 1f)
-        val interactive = want && a > 0.85f
-        val inner = LayoutBounds(rect.x, rect.y + 6f, rect.width, max(0f, rect.height - 12f))
-        val firstOwned = list.indexOfFirst { it.owned }
-        ui.beginClip(inner)
-        ctx.pushOpacity(content)
-        val first = max(0, (dropPos / rowH).toInt())
-        for (i in first until min(list.size, first + rows + 1)) {
-            val p = list[i]
-            val row = LayoutBounds(x + 6f, y + 8f + i * rowH - dropPos, w - 12f, rowH - 2f)
-            val active = s.page == Page.PLAYLIST && s.opened?.id == p.id
-            if (active) ui.card(row, RED.copy(a = 0.20f), 8f) else if (interactive && ui.hover(row)) ui.card(row, Theme.CARD_HOVER, 8f)
-            val liked = i == firstOwned
-            val thumb = if (liked || p.coverUrl.isEmpty()) null else CoverCache.playlistRounded(p, 0.25f)
-            if (thumb != null) ui.drawCover(LayoutBounds(row.x + 8f, row.y + 5f, 18f, 18f), thumb)
-            else ui.icon(if (liked) "♥" else "≡", row.x + 17f, row.y + 14f, 12f, if (liked || active) RED else Theme.TEXT_SECONDARY)
-            ui.text(ui.trim(p.name, row.width - 42f, 12f), row.x + 34f, row.y + 9f, 12f, if (p.owned || active) Theme.TEXT_PRIMARY else Theme.TEXT_SECONDARY)
-            if (interactive) ui.hits += row.intersect(inner) to {
-                dropSuppressed = true
-                screen.openPlaylist(p, null, true)
-            }
-        }
-        ctx.popOpacity()
-        ui.endClip()
-        if (maxScroll > 0f && content > 0.5f) {
-            // 右边一条细的滚动位置
-            val th = inner.height * rows / list.size
-            val ty = inner.y + (inner.height - th) * (dropPos / maxScroll).coerceIn(0f, 1f)
-            ctx.drawShape(LayoutBounds(rect.right - 5f, ty, 2.5f, th), ShapeStyle(Color(1f, 1f, 1f, 0.22f), 1.25f))
-        }
-        if (interactive) ui.hits += rect to {}
-    }
-
-    /** 滚轮滚在歌单下拉上：返回 true 表示处理掉了 */
-    fun scrollOverlay(wheel: Int, lx: Int, ly: Int): Boolean {
-        if (dropRect.width <= 0f || !dropRect.contains(lx, ly)) return false
-        dropScroll += if (wheel > 0) -90f else 90f
-        return true
     }
 
     /** 搜索框有焦点时的按键；返回 true 表示按键被吃掉了 */

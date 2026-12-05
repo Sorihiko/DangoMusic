@@ -31,6 +31,8 @@ object MusicPlayer {
         private set
     @Volatile var index = -1
         private set
+    /** 右键"下一首播放"排上、还没放到的歌（歌曲 key，最近排的在前）：随机播放时也先放它们 */
+    private val upNext = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     @Volatile var shuffle = false
     /** 歌曲自然播完时重播当前曲目；手动切歌仍按队列 / Shuffle 工作。 */
@@ -162,8 +164,54 @@ object MusicPlayer {
             return
         }
         queue = tracks
+        upNext.clear()
         this.radio = radio
         playIndex(startIndex)
+    }
+
+    /** 往队列里插歌 / 加歌的结果 */
+    enum class QueueAdd { ADDED, ALREADY, STARTED, REFUSED }
+
+    /** 能不能改本地的播放队列：放别的播放器的歌时没有队列；一起听的成员跟着房主的队列走 */
+    val canEditQueue: Boolean
+        get() = !external && party.role != me.sorihiko.dango.party.ListenParty.Role.MEMBER
+
+    /** 现在没在放歌（或者队列是空的）：直接从这首开始放，队列就是这一首 */
+    private fun startWith(track: NeteaseTrack): QueueAdd {
+        queue = listOf(track)
+        upNext.clear()
+        radio = null
+        playIndex(0)
+        return QueueAdd.STARTED
+    }
+
+    /**
+     * 下一首播放：插在当前这首后面，不打断正在放的。已经在队列里的先挪过来（不会出现两遍）；
+     * 就是正在放的这首时不动
+     */
+    @Synchronized fun insertNext(track: NeteaseTrack): QueueAdd {
+        if (!canEditQueue || !canPlay(track)) return QueueAdd.REFUSED
+        val q = queue
+        if (!active || index !in q.indices) return startWith(track)
+        if (q[index].key == track.key) return QueueAdd.ALREADY
+        // 去掉队列里别处的同一首（当前这首保留），算出当前这首挪动后的位置
+        val cur = (0 until index).count { q[it].key != track.key }
+        val rest = q.filterIndexed { i, t -> i == index || t.key != track.key }
+        queue = rest.subList(0, cur + 1) + track + rest.subList(cur + 1, rest.size)
+        index = cur
+        upNext.remove(track.key)
+        upNext.add(0, track.key)
+        return QueueAdd.ADDED
+    }
+
+    /** 加到播放列表：接在队列最后，不打断正在放的；已经在队列里就不再加 */
+    @Synchronized fun enqueue(track: NeteaseTrack): QueueAdd {
+        if (!canEditQueue || !canPlay(track)) return QueueAdd.REFUSED
+        val q = queue
+        if (!active || index !in q.indices) return startWith(track)
+        if (q.any { it.key == track.key }) return QueueAdd.ALREADY
+        queue = q + track
+        return QueueAdd.ADDED
     }
 
     private val failedTracks = HashSet<String>()
@@ -185,6 +233,7 @@ object MusicPlayer {
         if (!canPlay(track)) return
         if (party.canControl) return party.requestPlay(track)
         index = idx
+        upNext.remove(track.key)
         val gen = ++generation
         stopLine()
         audio = null
@@ -247,6 +296,7 @@ object MusicPlayer {
     @Synchronized fun playTrackAt(track: NeteaseTrack, startAt: () -> Long, paused: Boolean) {
         if (!canPlay(track)) return
         queue = listOf(track)
+        upNext.clear()
         radio = null
         index = 0
         val gen = ++generation
@@ -310,6 +360,12 @@ object MusicPlayer {
             if (index + 1 < q.size) playIndex(index + 1)
             else { val from = index; extendRadio { if (index == from) playIndex(from + 1) } }
             return
+        }
+        // 随机播放时，"下一首播放"排上的歌先放（最近排的先放）
+        if (shuffle && q.size > 1) {
+            val cur = index
+            val forced = upNext.asSequence().map { k -> q.indexOfFirst { it.key == k } }.firstOrNull { it >= 0 && it != cur }
+            if (forced != null) return playIndex(forced)
         }
         playIndex(if (shuffle && q.size > 1) pickRandom(q.size) else index + 1)
     }

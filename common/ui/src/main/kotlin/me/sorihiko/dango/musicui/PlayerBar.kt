@@ -17,7 +17,10 @@ import me.sorihiko.dango.utils.Color
 import kotlin.math.abs
 import kotlin.math.max
 
-/** 底部悬浮的胶囊播放条：左边一张旋转的唱片（点它展开正在播放页）和当前歌曲（红心 / 加到歌单），中间播放模式 / 上一首 / 播放 / 下一首 / 队列，右边音质 / 均衡器 / 变速变调 + 音量，底部进度条 */
+/**
+ * 底部悬浮的胶囊播放条：左边一张旋转的唱片（点它展开正在播放页）和当前歌曲（红心 / 加到歌单），中间播放模式 / 上一首 / 播放 / 下一首 / 队列，
+ * 右边音质 / 均衡器 / 变速变调 + 音量（一个小喇叭，鼠标移上去才在上面弹出竖着的音量条），底部进度条
+ */
 internal class PlayerBar(private val screen: MusicScreen, private val module: NeteaseMusicModule) {
     private val ui = screen.ui
     /** 变速变调、均衡器的按钮和面板（同时只开一个） */
@@ -28,11 +31,11 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
     /** 右边的音质标签：给当前这首换音质 */
     val quality: QualityPanel = QualityPanel(ui).also { q -> q.onOpen = { tune.open = false; eq.open = false; add.open = false } }
     /** 开着的那个面板（没开是空的）：画下面的内容时鼠标在这里不算悬停 */
-    val popupRect: LayoutBounds get() = listOf(eq.panelRect, tune.panelRect, add.panelRect, quality.panelRect).firstOrNull { it.width > 0f } ?: LayoutBounds()
+    val popupRect: LayoutBounds get() = listOf(eq.panelRect, tune.panelRect, add.panelRect, quality.panelRect, volPop).firstOrNull { it.width > 0f } ?: LayoutBounds()
 
     /** (mx, my) 在不在任何一个面板上（正在收起的也算） */
     fun popupAt(mx: Int, my: Int): Boolean =
-        listOf(eq.panelRect, tune.panelRect, add.panelRect, quality.panelRect).any { it.width > 0f && it.contains(mx, my) }
+        listOf(eq.panelRect, tune.panelRect, add.panelRect, quality.panelRect, volPop).any { it.width > 0f && it.contains(mx, my) }
 
     private var lastSubtitle = ""
     private var subtitleAt = 0L
@@ -40,11 +43,18 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
     private var lastBlockedNotice = 0L
     private var failedMembers = emptySet<String>()
     private var progRect = LayoutBounds()
-    private var volRect = LayoutBounds()
+    /** 小喇叭按钮、弹出的音量条（没弹出是空的）、条里那道竖槽 */
+    private var volBtn = LayoutBounds()
+    private var volPop = LayoutBounds()
+    private var volTrack = LayoutBounds()
+    private val volOpen = Spring(320f, 26f)
+    private val volHover = Spring(300f, 26f)
+    /** 鼠标最后一次在喇叭 / 音量条上的时间：从喇叭往上挪到音量条的路上离开一下不会马上收起 */
+    private var volSeenAt = 0L
     /** 正在拖进度条：拖的时候只移动显示的位置，松开才真正跳过去（拖动过程中不反复重新解码） */
     private var seeking = false
     private var seekFraction = 0f
-    /** 正在拖音量条（只有按在音量条上开始的拖动才改音量） */
+    /** 正在拖音量条（只有按在弹出的音量条上开始的拖动才改音量） */
     private var volDragging = false
 
     /** 一个按钮的动画：悬停底圈渐显、点击先缩再弹回、开关类按钮的选中颜色渐变 */
@@ -179,9 +189,12 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
                 phase < 3 + travel -> overflow
                 else -> (overflow - (phase - 3 - travel) * 28).toFloat()
             }
-            ui.beginClip(LayoutBounds(infoX, subY - 4f, infoW, 20f))
+            // 裁剪不能套着用：胶囊滑进滑出时外面有一层窗口的裁剪，画完换回去，不能直接关掉
+            val outer = ui.mt.clip
+            val sc = LayoutBounds(infoX, subY - 4f, infoW, 20f)
+            ui.beginClip(outer?.let { sc.intersect(it) } ?: sc)
             ui.text(sub, infoX - offset, subY, 11f, Theme.TEXT_SECONDARY)
-            ui.endClip()
+            if (outer != null) ui.beginClip(outer) else ui.endClip()
         } else if (t != null && MusicPlayer.message.isEmpty()) {
             // 歌手名可以点，打开歌手页
             drawArtistLinks(screen, t, infoX, subY, infoW, 11f, Theme.TEXT_SECONDARY)
@@ -236,39 +249,74 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
             }
         }
 
-        // 右：音质、均衡器、变速变调 + 音量
+        // 右：音质、均衡器、变速变调 + 小喇叭
         val vy = cy
-        // 窗口窄时先缩短音量条，再窄就不画音量条（按钮不和队列按钮挤在一起）
         val rightEdge = bar.right - 30f - 14f
-        val rightSpace = rightEdge - (cx + 98f + 28f)
-        // 均衡器左边再放音质标签（有歌在放时）
         val qualityW = if (quality.available) quality.buttonWidth() + 4f else 0f
-        val buttons = BTN_STEP * 2 + qualityW
-        val showVolume = rightSpace >= VOL_GAP + buttons + VOL_MIN
-        var tuneX: Float
-        if (showVolume) {
-            val volW = (rightSpace - VOL_GAP - buttons).coerceIn(VOL_MIN, 96f)
-            volRect = LayoutBounds(rightEdge - volW, vy - 2f, volW, 4f)
-            speaker(volRect.x - 22f, vy, false)
-            speaker(volRect.right + 9f, vy, true)
-            ui.card(volRect, Theme.TRACK, 2f)
-            ui.card(LayoutBounds(volRect.x, volRect.y, max(4f, volRect.width * MusicPlayer.volume), volRect.height), RED, 2f)
-            val knobX = volRect.x + volRect.width * MusicPlayer.volume
-            ctx.drawShape(LayoutBounds(knobX - 5f, volRect.y - 3f, 10f, 10f), ShapeStyle(Theme.TEXT_PRIMARY, 5f))
-            tuneX = volRect.x - VOL_GAP - BTN_STEP + 4f
-        } else {
-            volRect = LayoutBounds()
-            tuneX = rightEdge + 14f - 32f
-        }
+        volBtn = LayoutBounds(rightEdge + 14f - 32f, vy - 14f, 32f, 28f)
+        val tuneX = volBtn.x - BTN_STEP
         // 变速变调紧挨着音量，均衡器再往左一个
         tune.drawButton(LayoutBounds(tuneX, vy - 14f, 32f, 28f), vy)
         eq.drawButton(LayoutBounds(tuneX - BTN_STEP, vy - 14f, 32f, 28f), vy)
         // 和均衡器之间留 4，和均衡器、调音之间的间距一样
         if (qualityW > 0f) quality.drawButton(tuneX - BTN_STEP - qualityW, vy)
+        drawVolume(bar, vy)
         tune.drawPanel(bar)
         eq.drawPanel(bar)
         add.drawPanel(bar)
         quality.drawPanel(bar)
+    }
+
+    /**
+     * 小喇叭和它上面弹出的竖音量条：鼠标在喇叭上、在音量条上（或者两者之间）时弹出，正在拖的时候也不收；
+     * 只有按在弹出的音量条上才能拖。条从下往上填强调色，上面一个白色圆钮，下面标着百分比
+     */
+    private fun drawVolume(bar: LayoutBounds, cy: Float) {
+        val ctx = ui.ctx
+        val b = volBtn
+        val vol = MusicPlayer.volume.coerceIn(0f, 1f)
+        val now = System.currentTimeMillis()
+        // 弹出条和喇叭之间的空隙也算在里面，鼠标往上挪的时候不会断
+        val zone = if (volPop.width > 0f) LayoutBounds(volPop.x, volPop.y, volPop.width, b.bottom - volPop.y) else LayoutBounds()
+        val over = b.contains(ui.mx, ui.my) || zone.contains(ui.mx, ui.my)
+        if (over || volDragging) volSeenAt = now
+        // 别的小面板开着时不弹（会叠在一起），点开别的面板时已经弹出的也收起来
+        if (panelOpen && !volDragging) volSeenAt = 0L
+        val a = volOpen.tick(if (volDragging || now - volSeenAt < 250L) 1f else 0f).coerceIn(0f, 1f)
+
+        // 喇叭按钮：和旁边的均衡器 / 变速变调按钮一个样子
+        val h = volHover.tick(if (over || a > 0.5f) 1f else 0f).coerceIn(0f, 1f)
+        ui.card(b, mixColor(Color(1f, 1f, 1f, 0.07f), Theme.CARD_HOVER, h), 9f)
+        speaker(b.x + b.width / 2f - 6.5f, cy, vol > 0.5f, if (vol <= 0.001f) Theme.TEXT_TERTIARY else Theme.TEXT_PRIMARY)
+        ui.hits += b to {}
+
+        if (a < 0.01f) {
+            volPop = LayoutBounds()
+            volTrack = LayoutBounds()
+            return
+        }
+        val w = 46f
+        val ph = 168f
+        val pop = LayoutBounds(b.x + b.width / 2f - w / 2f, bar.y - 10f - ph + (1f - a) * 8f, w, ph)
+        volPop = pop
+        ctx.pushOpacity(a)
+        Theme.drawPanel(ctx, pop, 16f)
+        // 竖槽、从下往上的填充、圆钮
+        val track = LayoutBounds(pop.x + w / 2f - 3f, pop.y + 18f, 6f, ph - 18f - 40f)
+        volTrack = track
+        ui.card(track, Theme.TRACK, 3f)
+        val fill = track.height * vol
+        ui.card(LayoutBounds(track.x, track.bottom - max(6f, fill), track.width, max(6f, fill)), RED, 3f)
+        val ky = track.bottom - fill
+        val ks = if (volDragging || track.expand(12f, 10f).contains(ui.mx, ui.my)) 15f else 13f
+        ctx.drawShape(LayoutBounds(pop.x + w / 2f - ks / 2f, ky - ks / 2f, ks, ks), ShapeStyle(Theme.TEXT_PRIMARY, ks / 2f,
+            shadow = ShadowStyle(Color(0f, 0f, 0f, 0.35f), 6f, Vec2(0f, -1f))))
+        // 百分比
+        val label = "${(vol * 100f).toInt()}%"
+        ui.text(label, pop.x + (w - ui.width(label, 11f, Theme.FONT_SEMIBOLD)) / 2f, pop.bottom - 26f, 11f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
+        ctx.popOpacity()
+        // 整个弹出条和它下面到胶囊的空隙都挡住点击（真正的拖动在 mouseDown 里）
+        ui.hits += LayoutBounds(pop.x, pop.y, pop.width, max(pop.height, bar.y - pop.y)) to {}
     }
 
     /** 唱片：圆形封面转到 [angle] 度，外面一圈细边，中间一个小孔 */
@@ -450,17 +498,15 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
         return k
     }
 
-    /** 小喇叭图标：方块 + 喇叭口，loud = 右边再加两道声波 */
-    private fun speaker(x: Float, cy: Float, loud: Boolean) {
-        ui.card(LayoutBounds(x, cy - 2.5f, 3.5f, 5f), Theme.TEXT_SECONDARY, 1f)
-        ui.card(LayoutBounds(x + 3f, cy - 5f, 3.5f, 10f), Theme.TEXT_SECONDARY, 1.2f)
-        if (loud) {
-            ui.card(LayoutBounds(x + 8.5f, cy - 2.5f, 1.4f, 5f), Theme.TEXT_SECONDARY, 0.7f)
-            ui.card(LayoutBounds(x + 11.5f, cy - 4.5f, 1.4f, 9f), Theme.TEXT_SECONDARY, 0.7f)
-        }
+    /** 小喇叭图标：方块 + 喇叭口，右边一道声波；loud = 再加一道 */
+    private fun speaker(x: Float, cy: Float, loud: Boolean, color: Color) {
+        ui.card(LayoutBounds(x, cy - 2.5f, 3.5f, 5f), color, 1f)
+        ui.card(LayoutBounds(x + 3f, cy - 5f, 3.5f, 10f), color, 1.2f)
+        ui.card(LayoutBounds(x + 8.5f, cy - 2.5f, 1.4f, 5f), color, 0.7f)
+        if (loud) ui.card(LayoutBounds(x + 11.5f, cy - 4.5f, 1.4f, 9f), color, 0.7f)
     }
 
-    /** 点在进度条 / 音量条上就处理掉，返回 true；按在进度条上开始拖动 */
+    /** 点在进度条 / 弹出的音量条上就处理掉，返回 true；按在进度条 / 音量条上开始拖动 */
     fun mouseDown(mx: Int, my: Int): Boolean {
         if (tune.mouseDown(mx, my)) return true
         if (eq.mouseDown(mx, my)) return true
@@ -473,9 +519,11 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
             }
             return true
         }
-        if (volRect.width > 0f && volRect.expand(6f, 8f).contains(mx, my)) {
-            setVolumeAt(mx)
-            volDragging = true
+        if (volPop.width > 0f && volPop.contains(mx, my)) {
+            if (volTrack.expand(14f, 10f).contains(mx, my)) {
+                setVolumeAt(my)
+                volDragging = true
+            }
             return true
         }
         return false
@@ -495,8 +543,8 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
             seekFraction = fractionAt(mx)
             return
         }
-        // 拖出音量条外也跟着走（左右夹在两头），别处开始的拖动经过这里不算
-        if (volDragging) setVolumeAt(mx)
+        // 拖出音量条外也跟着走（上下夹在两头），别处开始的拖动经过这里不算
+        if (volDragging) setVolumeAt(my)
     }
 
     /** 松开鼠标：拖进度条的话现在才跳过去 */
@@ -513,10 +561,10 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
     private fun fractionAt(x: Int): Float =
         if (progRect.width <= 0f) 0f else ((x - progRect.x) / progRect.width).coerceIn(0f, 1f)
 
-    private fun setVolumeAt(x: Int) {
-        // 音量条还没画出来（宽度是 0）时算出来是 NaN
-        if (volRect.width <= 0f) return
-        val v = ((x - volRect.x) / volRect.width).coerceIn(0f, 1f)
+    private fun setVolumeAt(y: Int) {
+        // 音量条还没画出来（高度是 0）时算出来是 NaN
+        if (volTrack.height <= 0f) return
+        val v = ((volTrack.bottom - y) / volTrack.height).coerceIn(0f, 1f)
         module.setVolume(v)
         MusicPlayer.volume = v
     }
@@ -524,7 +572,4 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
 
 /** 右边小按钮的间隔（按钮 32 宽） */
 private const val BTN_STEP = 36f
-/** 最靠右的按钮和音量条之间：留给左边的小喇叭 */
-private const val VOL_GAP = 32f
-/** 音量条最短 */
-private const val VOL_MIN = 40f
+/** 弹出的音量条的玻璃：和别的小面板一样，圆角小一点 */

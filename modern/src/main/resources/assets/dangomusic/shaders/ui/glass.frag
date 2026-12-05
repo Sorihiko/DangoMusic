@@ -23,6 +23,7 @@ uniform float u_Bevel;       // 透镜斜面宽度（逻辑像素）
 uniform float u_Dispersion;  // 色散强度
 uniform float u_Highlight;   // 高光强度
 uniform float u_Opacity;
+uniform float u_SampleInset; // 采样往里收多少（屏幕像素），0 = 不收
 
 in vec2 v_Position;
 in vec2 v_Screen;
@@ -37,6 +38,15 @@ float luma(vec3 c) {
 }
 
 vec3 backdrop(vec2 screenPos) {
+    // 采样位置限制在玻璃里面往里 u_SampleInset 像素的范围内：磨砂的模糊半径很大，靠边的地方不会混进玻璃外面的东西
+    if (u_SampleInset > 0.0) {
+        vec2 a = (u_Transform * vec4(u_Bounds.xy, 0.0, 1.0)).xy;
+        vec2 b = (u_Transform * vec4(u_Bounds.xy + u_Bounds.zw, 0.0, 1.0)).xy;
+        vec2 lo = min(a, b);
+        vec2 hi = max(a, b);
+        vec2 ins = min(vec2(u_SampleInset), max((hi - lo) * 0.5 - 1.0, vec2(0.0)));
+        screenPos = clamp(screenPos, lo + ins, hi - ins);
+    }
     vec2 uv = vec2(screenPos.x / u_ScreenSize.x, 1.0 - screenPos.y / u_ScreenSize.y);
     uv = clamp(uv, vec2(0.001), vec2(0.999));
     return mix(texture(u_Soft, uv).rgb, texture(u_Frost, uv).rgb, u_FrostMix);

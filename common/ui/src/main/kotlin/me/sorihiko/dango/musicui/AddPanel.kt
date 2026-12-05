@@ -5,10 +5,8 @@ import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
 import me.sorihiko.dango.ui.LayoutBounds
-import me.sorihiko.dango.ui.ShadowStyle
 import me.sorihiko.dango.ui.ShapeStyle
 import me.sorihiko.dango.ui.Theme
-import me.sorihiko.dango.ui.Vec2
 import me.sorihiko.dango.utils.Color
 import kotlin.math.max
 import kotlin.math.min
@@ -92,7 +90,7 @@ internal class AddPanel(private val ui: Ui) {
         val p = LayoutBounds(left, bar.y - 10f - h + (1f - a) * 10f, w, h)
         panelRect = p
         ctx.pushOpacity(a)
-        ctx.drawGlass(p, ADD_GLASS)
+        Theme.drawPanel(ctx, p, 20f)
         val x0 = p.x + 16f
         val x1 = p.right - 16f
         ui.text(I18n.text("Add to playlist"), x0, p.y + 14f, 13f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
@@ -149,4 +147,3 @@ internal class AddPanel(private val ui: Ui) {
     }
 }
 
-private val ADD_GLASS = Theme.GLASS_SIDEBAR.copy(radius = 20f, shadow = ShadowStyle(Color(0f, 0f, 0f, 0.22f), 20f, Vec2(0f, -4f)))

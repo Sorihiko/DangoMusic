@@ -9,6 +9,7 @@ import me.sorihiko.dango.musicui.ArtistRef
 import me.sorihiko.dango.musicui.GridPage
 import me.sorihiko.dango.musicui.HomePage
 import me.sorihiko.dango.musicui.Library
+import me.sorihiko.dango.musicui.TrackMenu
 import me.sorihiko.dango.musicui.LoginDialog
 import me.sorihiko.dango.musicui.Accent
 import me.sorihiko.dango.musicui.NowPlaying
@@ -34,16 +35,17 @@ import me.sorihiko.dango.ui.Theme
 import me.sorihiko.dango.ui.Vec2
 import me.sorihiko.dango.utils.Color
 
+import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * 内置音乐播放器界面（网易云 / QQ / 酷狗；液态玻璃风格）。
+ * 内置音乐播放器界面（网易云 / QQ / 酷狗）。窗口、胶囊、弹窗都是不透明的深色面板。
  * 这个类只是"外壳"：打开 / 关闭、每帧的准备工作、页面切换、把鼠标键盘分发给各部分。
  * 它不依赖任何 Minecraft 版本：各版本的平台层用一个很薄的游戏界面类把事件转发进来
  * （[opened] / [render] / [mouseClicked] / [keyTyped] …），鼠标和窗口大小从 [DangoClient.platform] 读。
  *
  * 版式：顶上一条标签栏，中间整宽都是内容，底部中间悬浮一个胶囊播放条；点胶囊里的唱片，
- * 胶囊长成整个窗口，变成"正在播放"页。玻璃只有两层：窗口本身，和悬浮的胶囊 / 正在播放页（加上弹出的菜单）。
+ * 胶囊长成整个窗口，变成"正在播放"页（它的底色是垫在下面的封面，磨砂模糊成流动的颜色）。
  * 具体的东西在 musicui 包里：
  *   [TopBar] 顶栏 · [PlaylistRail] "歌单"页左边的歌单列表 · [PlayerBar] 胶囊播放条 · [NowPlaying] 正在播放页
  *   [HomePage] 主页 · [LoginDialog] 扫码登录 · [GridPage] 推荐 / 排行榜歌单墙 · [TracksPage] 歌单 / 搜索 / 队列
@@ -63,6 +65,8 @@ class MusicScreen(
     internal val top = TopBar(this)
     private val rail = PlaylistRail(this)
     internal val tracks = TracksPage(this)
+    /** 歌曲列表的右键菜单（画在所有东西最上面） */
+    internal val trackMenu = TrackMenu(ui)
     internal val login = LoginDialog(this)
     internal val grid = GridPage(this)
     private val artistPage = ArtistPage(this)
@@ -172,6 +176,7 @@ class MusicScreen(
         ScreenState.backPage = snap.backPage
         ScreenState.artist = snap.artist
         ScreenState.lastQuery = snap.lastQuery
+        if (snap.libraryMode) snap.opened?.let(::syncLibraryTab)
         tracks.resetScroll()
         grid.resetScroll()
     }
@@ -199,12 +204,32 @@ class MusicScreen(
         grid.resetScroll()
     }
 
+    /** "歌单"页左边列表切到 [p] 所在的那一组（创建 / 收藏 / 专辑），选中块才有地方落 */
+    private fun syncLibraryTab(p: NeteasePlaylist) {
+        val tab = if (p.album) 2 else if (p.owned || p.id == CloudDrives.id(MusicSources.selected)) 0 else 1
+        if (tab != ScreenState.libraryTab) {
+            ScreenState.libraryTab = tab
+            rail.reveal(p.id)
+        }
+        if (p.album) Library.loadAlbums()
+    }
+
+    /** 打开这首歌所在的专辑（当前音源的歌）；"返回"回到现在这一页 */
+    internal fun openAlbum(t: NeteaseTrack) {
+        if (t.source != MusicSources.selected) return
+        val album = try { MusicSources.api(t.source).albumOf(t) } catch (_: Exception) { null } ?: return
+        if (ScreenState.page == Page.PLAYLIST && ScreenState.opened?.id == album.id) return
+        if (ScreenState.page == Page.SETTINGS) ScreenState.page = ScreenState.settingsBack
+        pushTrail()
+        openPlaylist(album, null)
+    }
+
     internal fun goBackOrHome() {
         if (ScreenState.backPage != null) goBack() else go(Page.HOME)
     }
 
     /**
-     * 打开歌单。[library] = 从"歌单"标签（左边的歌单列表、标签上的下拉）打开：歌单页左边带着歌单列表，没有"返回"；
+     * 打开歌单。[library] = 从"歌单"标签（左边的歌单列表）打开：歌单页左边带着歌单列表，没有"返回"；
      * 否则是从主页 / 排行榜 / 歌手页点进去的，整宽显示，[from] 是返回时回到的那一页
      */
     internal fun openPlaylist(p: NeteasePlaylist, from: Page?, library: Boolean = false) {
@@ -216,6 +241,7 @@ class MusicScreen(
             ScreenState.trail.clear()
             ScreenState.artist = null
             ScreenState.lastLibrary = p
+            syncLibraryTab(p)
         }
         ScreenState.libraryMode = library
         ScreenState.opened = p
@@ -342,23 +368,25 @@ class MusicScreen(
             settings.tick()
 
             ui.hits.clear()
+            ui.rightHits.clear()
             settings.beginFrame()
             ui.mt.clear()
             tracks.beginFrame()
             CoverCache.upload()
             login.uploadQr()
 
+            ui.alpha = alpha
             ctx.pushScale(scale, scale, 1f)
             ctx.pushOpacity(alpha)
             ctx.drawShape(LayoutBounds(0f, 0f, ui.lw, ui.lh), ShapeStyle(Color(0f, 0f, 0f, 0.22f)))
             drawWindow(alpha)
-            // 胶囊 / 正在播放页 / 菜单浮在内容上面：先把内容的文字画出来，再把画好的内容截成玻璃背景，
-            // 这样列表滚到胶囊下面时会模糊地透出来，而不是被整个盖住
+            // 胶囊 / 正在播放页 / 菜单浮在内容上面：先把内容的文字画出来。
+            // 正在播放页展开着时再把画好的内容截下来，它的磨砂底色要模糊垫在下面的封面（其余的面板都是实心的，用不着）
             ctx.popOpacity()
             ctx.popTransform()
             ctx.noScissor()
             ui.mt.flush(scale)
-            ctx.recaptureBackdrop()
+            if (np.p > 0f) ctx.recaptureBackdrop()
             ctx.pushScale(scale, scale, 1f)
             ctx.pushOpacity(alpha)
             drawFloating()
@@ -395,8 +423,12 @@ class MusicScreen(
     private var dragWin: LayoutBounds? = null
     private var lastMoveClick = 0L
 
-    /** 默认大小：几乎铺满屏幕 */
-    private fun defaultWin() = LayoutBounds(26f, 20f, ui.lw - 52f, ui.lh - 40f)
+    /** 默认大小：像普通的桌面播放器那样居中一块，不铺满屏幕；屏幕太小时最多贴到离边缘一点点（但不小于最小尺寸） */
+    private fun defaultWin(): LayoutBounds {
+        val w = min(DEFAULT_WIN_W, ui.lw - 52f).coerceIn(min(MIN_WIN_W, ui.lw), ui.lw)
+        val h = min(DEFAULT_WIN_H, ui.lh - 40f).coerceIn(min(MIN_WIN_H, ui.lh), ui.lh)
+        return LayoutBounds((ui.lw - w) / 2f, (ui.lh - h) / 2f, w, h)
+    }
 
     /** 玩家调过的窗口（按现在的屏幕换算回来，不小于最小尺寸、不超出屏幕） */
     private fun savedWin(): LayoutBounds {
@@ -491,7 +523,10 @@ class MusicScreen(
     /** 松开鼠标：把拖好的窗口存起来（按占屏幕的比例存） */
     private fun endWindowDrag() {
         val w = dragWin
-        if (grab != null && w != null && ui.lw > 0f && ui.lh > 0f) {
+        // 只点了一下、没真的挪动或改大小：不存（不然默认大小会被存成占屏幕的比例，换屏幕比例时跟着变）
+        val s = grabStart
+        val moved = w != null && (abs(w.x - s.x) > 0.5f || abs(w.y - s.y) > 0.5f || abs(w.width - s.width) > 0.5f || abs(w.height - s.height) > 0.5f)
+        if (grab != null && w != null && moved && ui.lw > 0f && ui.lh > 0f) {
             module.setWindowFrame(floatArrayOf(w.x / ui.lw, w.y / ui.lh, w.width / ui.lw, w.height / ui.lh))
         }
         grab = null
@@ -503,29 +538,62 @@ class MusicScreen(
         val w = winRect
         val hover = grab ?: grabAt(ui.mx, ui.my)
         val k = edgeGlow.tick(if (hover != null && hover != Grab.MOVE) 1f else 0f).coerceIn(0f, 1f)
-        if (k > 0.01f) ui.ctx.drawShape(w, ShapeStyle(Color.TRANSPARENT, Theme.GLASS_WINDOW.radius, 1.5f, Color(1f, 1f, 1f, 0.35f * k)))
+        if (k > 0.01f) ui.ctx.drawShape(w, ShapeStyle(Color.TRANSPARENT, Theme.WINDOW_RADIUS, 1.5f, Color(1f, 1f, 1f, 0.35f * k)))
     }
 
     private val edgeGlow = me.sorihiko.dango.musicui.Spring(300f, 26f)
 
     /** 这一帧胶囊的位置，和"胶囊 → 整个窗口"之间现在的大小（[drawWindow] 里算好，内容画完之后再画） */
     private var capsule = LayoutBounds()
+    /** 胶囊停着（完全露出来）时的位置 */
+    private var capRest = LayoutBounds()
     private var island = LayoutBounds()
     private var islandRadius = CAPSULE_H / 2f
+    /**
+     * 胶囊露出来多少（0 = 完全收起）：主页上有播放台，胶囊的功能重复，滑到窗口底下藏起来；
+     * 别的页面再滑回来
+     */
+    private val capShow = me.sorihiko.dango.musicui.Spring(260f, 26f, if (ScreenState.page == Page.HOME) 0f else 1f)
+    private var capAmount = 1f
+    /** 胶囊完全收起了：不画、不响应点击 */
+    private val capHidden get() = capAmount < 0.01f
+    /** 正在播放页这一次从哪里长出来：主页上从播放台的封面，别的页面从胶囊 */
+    private var growFrom: LayoutBounds? = null
+    /** 这一次展开 / 收起是不是从主页的封面长出来：只在完全收起或完全展开时重新决定，动画中间换页面不会让它跳 */
+    private var growHome = ScreenState.page == Page.HOME
+    private var lastP = 0f
+    /** 这一帧窗口画在哪（打开时有一小段往上移的动画，和 [winRect] 差几像素）：胶囊滑动时按它裁剪 */
+    private var winShown = LayoutBounds()
 
     private fun drawWindow(alpha: Float) {
         val base = dragWin ?: savedWin()
         winRect = base
         val win = LayoutBounds(base.x, base.y + (1f - alpha) * 12f, base.width, base.height)
-        ui.ctx.drawGlass(win, Theme.GLASS_WINDOW)
+        winShown = win
+        Theme.drawPanel(ui.ctx, win, Theme.WINDOW_RADIUS, Theme.PANEL_WINDOW, Theme.DIALOG_SHADOW, border = Color.TRANSPARENT)
 
-        // 胶囊悬浮在底部中间；内容一直延伸到窗口底部，滚动时从胶囊后面经过
+        // 胶囊悬浮在底部中间；内容一直延伸到窗口底部，滚动时从胶囊后面经过。
+        // 主页上胶囊往下滑出窗口藏起来（内容的版式按它停着的位置算，不跟着动画变）
+        val onHome = ScreenState.page == Page.HOME
+        capAmount = capShow.tick(if (onHome) 0f else 1f).coerceIn(0f, 1f)
+        if (capHidden) bar.closePanels()
         val capW = min(win.width - 48f, 880f)
-        val cap = LayoutBounds(win.x + (win.width - capW) / 2f, win.bottom - 14f - CAPSULE_H, capW, CAPSULE_H)
+        val rest = LayoutBounds(win.x + (win.width - capW) / 2f, win.bottom - 14f - CAPSULE_H, capW, CAPSULE_H)
+        val cap = LayoutBounds(rest.x, rest.y + (1f - capAmount) * (CAPSULE_H + 24f), capW, CAPSULE_H)
         capsule = cap
+        capRest = rest
         val p = np.p
-        island = if (p <= 0f) cap else lerpRect(cap, win, p)
-        islandRadius = CAPSULE_H / 2f + (Theme.GLASS_WINDOW.radius - CAPSULE_H / 2f) * p
+        // 正在播放页从哪里长出来：主页上从播放台的封面（上一帧画的位置；展开后主页不再画，位置就停在那里）。
+        // 只在正在播放页开着时算：关着时胶囊就是胶囊，滑出主页的过程中里面的东西照常画
+        if (lastP <= 0f || lastP >= 0.999f) growHome = onHome
+        lastP = p
+        // home.coverRect 只在主页画的时候更新，离开主页后还是最后画的位置
+        growFrom = if (growHome && p > 0f) home.coverRect else null
+        // 正在播放页展开着时收缩的目标用胶囊停着的位置：主页上胶囊藏在窗口底下，从主页切到别的页面（点队列）时它还没滑回来
+        val from = growFrom ?: if (p > 0f) rest else cap
+        val fromRadius = growFrom?.let { it.width * 0.08f } ?: (CAPSULE_H / 2f)
+        island = if (p <= 0f) cap else lerpRect(from, win, p)
+        islandRadius = fromRadius + (Theme.WINDOW_RADIUS - fromRadius) * p
 
         // 正在播放页完全展开后盖住整个窗口，下面的内容不用画
         if (p < 0.999f) {
@@ -533,20 +601,32 @@ class MusicScreen(
             val topBar = LayoutBounds(win.x + 16f, topY, win.width - 32f, TOP_H)
             val contentY = topY + TOP_H + 12f
             val content = LayoutBounds(win.x + 24f, contentY, win.width - 48f, win.bottom - 4f - contentY)
-            ui.popup = bar.popupRect.takeIf { it.width > 0f }
+            ui.popup = if (capHidden) null else bar.popupRect.takeIf { it.width > 0f }
             ui.blockers.clear()
             top.overlayRects(ui.blockers)
+            // 右键菜单（上一帧画的位置）底下的行不响应悬停
+            if (trackMenu.rect.width > 0f) ui.blockers += trackMenu.rect
             // 正在播放页展开的过程中，下面的内容不再响应悬停
-            ui.occluder = if (p > 0.02f) win else cap
+            ui.occluder = if (p > 0.02f) win else if (capHidden) null else cap
             top.draw(topBar)
-            ui.bottomInset = content.bottom - cap.y + 10f
-            drawContent(content, cap)
+            ui.bottomInset = if (onHome) 0f else content.bottom - rest.y + 10f
+            drawContent(content, rest)
             ui.occluder = null
             ui.popup = null
             ui.blockers.clear()
         }
-        // 胶囊 / 正在播放页的底色：封面放大后垫在下面，接下来被玻璃模糊成流动的色块
-        np.drawFluid(island, islandRadius, 0.5f + 0.5f * p)
+        // 正在播放页的底色：先垫一块实心的底（后面的游戏画面透不过来），再把封面放大铺上去，
+        // 接下来在 drawFloating 里被磨砂模糊成流动的色块。胶囊本身是实心的，不用垫
+        if (p > 0f) {
+            // 胶囊没完全升上来时，露在窗口外面的部分不画（裁剪不能套着用：底在这里单独裁，drawFluid 自己合进它的裁剪）
+            // 页面上的中日韩文还攒着没画：先画掉，实心的底才盖得住它们（也不会被截进磨砂里）
+            ui.flushTextNow()
+            val outer = if (capAmount < 1f) win else null
+            if (outer != null) ui.beginClip(outer)
+            ui.ctx.drawShape(island, ShapeStyle(Theme.PANEL_WINDOW, islandRadius))
+            if (outer != null) ui.endClip()
+            np.drawFluid(island, islandRadius, 0.5f + 0.5f * p, outer)
+        }
     }
 
     /** 浮在内容上面的东西：胶囊（或者它长成的正在播放页）、顶栏弹出的菜单 */
@@ -555,30 +635,52 @@ class MusicScreen(
         val before = ui.hits.size
         val p = np.p
         val cap = capsule
-        if (p < 1f) {
-            // 胶囊下面压着一团强调色的光晕
-            val glowW = cap.width * 0.6f
-            ctx.pushOpacity(1f - p)
-            ctx.drawShape(LayoutBounds(cap.x + (cap.width - glowW) / 2f, cap.bottom - 36f, glowW, 32f),
-                ShapeStyle(Color.TRANSPARENT, 16f, shadow = ShadowStyle(RED.copy(a = 0.16f), 30f, Vec2(0f, -6f))))
-            ctx.popOpacity()
+        val fromCover = growFrom
+        // 胶囊收起、正在播放页也没展开：这一块什么都没有
+        val shown = p > 0f || !capHidden
+        if (shown) {
+            // 胶囊滑进 / 滑出窗口底部时，露在窗口外面的部分不画
+            val sliding = capAmount < 1f
+            if (sliding) ui.beginClip(winShown)
+            if (p < 1f && fromCover == null) {
+                // 胶囊下面压着一团强调色的光晕
+                val glowW = cap.width * 0.6f
+                ctx.pushOpacity((1f - p) * capAmount)
+                ctx.drawShape(LayoutBounds(cap.x + (cap.width - glowW) / 2f, cap.bottom - 36f, glowW, 32f),
+                    ShapeStyle(Color.TRANSPARENT, 16f, shadow = ShadowStyle(RED.copy(a = 0.16f), 30f, Vec2(0f, -6f))))
+                ctx.popOpacity()
+            }
+            // 展开时先铺磨砂（把垫着的封面模糊成颜色），再盖上慢慢淡掉的实心胶囊
+            if (p > 0f) ctx.drawGlass(island, NOW_FROST.copy(radius = islandRadius))
+            if (p < 1f) {
+                ctx.pushOpacity(1f - p)
+                Theme.drawPanel(ctx, island, islandRadius, Theme.PANEL_RAISED, if (fromCover == null) CAPSULE_SHADOW else ShadowStyle())
+                ctx.popOpacity()
+            }
+            // 胶囊里的东西在展开的前三分之一淡出；唱片在展开过程中交给正在播放页画（它要变成大封面）。
+            // 从主页的封面展开时胶囊是收起的，不画
+            if (p < 0.33f && fromCover == null && !capHidden) {
+                ctx.pushOpacity((1f - p * 3f) * capAmount)
+                bar.draw(cap, p <= 0f)
+                ctx.popOpacity()
+            }
+            if (sliding) ui.endClip()
+            if (p > 0f) np.draw(island, fromCover ?: bar.discAt(capRest), bar.discAngle, fromCover != null)
         }
-        ctx.drawGlass(island, mixGlass(CAPSULE_GLASS, NOW_GLASS, p).copy(radius = islandRadius))
-        if (p < 0.999f) ctx.drawShape(island, ShapeStyle(Color.TRANSPARENT, islandRadius, 1f, Color(1f, 1f, 1f, 0.10f * (1f - p))))
-        // 胶囊里的东西在展开的前三分之一淡出；唱片在展开过程中交给正在播放页画（它要变成大封面）
-        if (p < 0.33f) {
-            ctx.pushOpacity(1f - p * 3f)
-            bar.draw(cap, p <= 0f)
-            ctx.popOpacity()
-        }
-        if (p > 0f) np.draw(island, bar.discAt(cap), bar.discAngle)
-        if (p < 0.999f) top.drawOverlays(bar.panelOpen)
+        if (p < 0.999f) top.drawOverlays()
 
         // 浮层画在最上面，点击也要先轮到它们（点到的是第一个命中的区域）
         val floating = ui.hits.subList(before, ui.hits.size).toList()
         repeat(floating.size) { ui.hits.removeAt(ui.hits.size - 1) }
         // 胶囊 / 正在播放页的空白处也要挡住点击，不然会点到底下那首歌
-        ui.hits.addAll(0, floating + listOf(island to {}))
+        ui.hits.addAll(0, if (shown) floating + listOf(island to {}) else floating)
+        // 右键菜单在最最上面：画在胶囊和顶栏菜单之后，点击也排在它们前面
+        val menuFrom = ui.hits.size
+        if (np.open) trackMenu.close()
+        trackMenu.draw(winShown)
+        val menuHits = ui.hits.subList(menuFrom, ui.hits.size).toList()
+        repeat(menuHits.size) { ui.hits.removeAt(ui.hits.size - 1) }
+        ui.hits.addAll(0, menuHits)
         drawWindowHints()
     }
 
@@ -597,10 +699,15 @@ class MusicScreen(
         rail.area = LayoutBounds()
 
         val s = ScreenState
-        // 在"歌单"页但还没有打开的歌单（刚登录 / 刚换音源，歌单还没读到）：读到了就打开第一个
+        // 在"歌单"页但还没有打开的歌单（刚登录 / 刚换音源，歌单还没读到）：读到了就打开左边当前那一组的第一个
         if (s.page == Page.PLAYLIST && s.libraryMode && s.opened == null) {
             val cloud = CloudDrives.id(MusicSources.selected)
-            Library.playlists.firstOrNull { it.id != cloud }?.let { openPlaylist(it, null, true) }
+            val first = when (s.libraryTab) {
+                0 -> Library.playlists.firstOrNull { it.owned && it.id != cloud }
+                1 -> Library.playlists.firstOrNull { !it.owned && !it.album && it.id != cloud }
+                else -> Library.albums?.firstOrNull()
+            }
+            first?.let { openPlaylist(it, null, true) }
         }
         // 设置页的标签切换、列表 / 封面墙切换有自己的过渡动画，不算换页（否则整页会从透明重新淡入，看起来闪一下）
         val key = "${s.page}|${s.opened?.id}|${s.lastQuery}|${s.artist?.source}|${s.artist?.id}|${s.artist?.name}"
@@ -639,7 +746,7 @@ class MusicScreen(
 
     // ---------------------------------------------------------------- 鼠标
 
-    /** 鼠标在不在顶栏弹出的菜单 / 歌单下拉上 */
+    /** 鼠标在不在顶栏弹出的菜单上 */
     private fun overlayAt(mx: Int, my: Int): Boolean {
         val rects = ArrayList<LayoutBounds>()
         top.overlayRects(rects)
@@ -652,6 +759,13 @@ class MusicScreen(
         val my = ui.my
         if (login.visible) {
             login.mouseClicked(mx, my, mouseButton)
+            return
+        }
+        // 右键菜单开着：点到外面（左键右键都算）只是关掉它
+        if (trackMenu.mouseDown(mx, my)) return
+        // 点在菜单里：只交给菜单（不让底下的播放栏、滚动条、窗口边缘先接走），右键不返回上一页
+        if (trackMenu.open && trackMenu.rect.contains(mx, my)) {
+            if (mouseButton == 0) ui.hits.firstOrNull { it.first.contains(mx, my) }?.second?.invoke()
             return
         }
         if (mouseButton == 0 && beginWindowResize(mx, my)) return
@@ -667,6 +781,21 @@ class MusicScreen(
             return
         }
         if (module.handleHotkey(mouseKey)) return
+        // 右键点在歌曲上（而且没被胶囊、面板盖住）：弹出这首歌的菜单
+        if (mouseButton == 1 && !np.open) {
+            val under = ui.hits.filter { it.first.contains(mx, my) }
+            val topHit = under.firstOrNull()?.first
+            // 点在一行里的歌手名 / 专辑名上：最上面的是那个小链接，菜单还是它所在那一行的
+            val rowHit = under.getOrNull(1)?.first?.takeIf { r ->
+                topHit != null && topHit.x >= r.x && topHit.y >= r.y && topHit.right <= r.right + 0.5f && topHit.bottom <= r.bottom + 0.5f
+            }
+            val menu = if (topHit == null) null
+                else ui.rightHits.firstOrNull { it.first === topHit } ?: rowHit?.let { r -> ui.rightHits.firstOrNull { it.first === r } }
+            if (menu != null) {
+                menu.second()
+                return
+            }
+        }
         // 鼠标侧键 / 右键：返回上一页
         if (mouseButton == 1 || mouseButton == 3) {
             if (np.open) np.open = false else goBack()
@@ -676,7 +805,8 @@ class MusicScreen(
         if (np.open) {
             if (np.mouseDown(mx, my)) return
         } else {
-            if (bar.mouseDown(mx, my)) return
+            // 胶囊收起时它上一次画的位置已经没东西了，不能再按到它的进度条 / 音量
+            if (!capHidden && bar.mouseDown(mx, my)) return
             if (tracks.scrollbarDown(mx, my)) return
         }
         val hit = ui.hits.firstOrNull { it.first.contains(mx, my) }
@@ -688,7 +818,7 @@ class MusicScreen(
         if (hit == null || hit.first !== party.codeRect) party.codeFocused = false
         if (hit == null || hit.first !== party.proxyRect) party.commitProxy()
         // 主页的进度胶囊：最上面的点击区域就是它才开始拖（胶囊、顶栏菜单、播放栏的面板盖在上面时不算）
-        if (!np.open && hit != null && hit.first === home.seekHit && !bar.popupAt(mx, my) && !overlayAt(mx, my) && home.mouseDown(mx, my)) return
+        if (!np.open && hit != null && hit.first === home.seekHit && (capHidden || !bar.popupAt(mx, my)) && !overlayAt(mx, my) && home.mouseDown(mx, my)) return
         if ((hit == null || hit.first === island) && beginWindowMove(mx, my)) return
         hit?.second?.invoke()
     }
@@ -729,10 +859,13 @@ class MusicScreen(
         val ly = (y / ui.scale).toInt()
         // 按住 Ctrl 滚得快十倍
         val step = (if (wheel > 0) -3 else 3) * (if (platform.ctrlDown) 10 else 1)
+        // 右键菜单：在选歌单那一页上翻歌单；别的地方滚动就关掉菜单（下面照常滚）
+        if (trackMenu.scroll(wheel, lx, ly)) return
         when {
             np.open -> np.scroll(wheel)
-            top.scrollOverlay(wheel, lx, ly) -> {}
             bar.add.open && bar.add.panelRect.contains(lx, ly) -> bar.add.scroll(wheel)
+            // 别的小面板（音量条等）上滚轮不滚下面的列表
+            !capHidden && bar.popupAt(lx, ly) -> {}
             settings.area.contains(lx, ly) -> settings.scroll(wheel)
             rail.area.contains(lx, ly) -> rail.scroll(wheel)
             home.area.contains(lx, ly) -> home.scroll(wheel)
@@ -752,6 +885,11 @@ class MusicScreen(
         }
         if (login.visible) {
             login.keyTyped(keyCode)
+            return
+        }
+        // 右键菜单开着：Esc / 退格先关掉它
+        if (trackMenu.open && (keyCode == Keys.ESCAPE || keyCode == Keys.BACK)) {
+            trackMenu.close()
             return
         }
         // 正在输入 / 录按键的地方先拿走按键
@@ -802,6 +940,9 @@ class MusicScreen(
 /** 播放器窗口最小多大（逻辑像素）：再小顶栏和胶囊就排不下了 */
 private const val MIN_WIN_W = 880f
 private const val MIN_WIN_H = 480f
+/** 默认多大（逻辑像素）：16:9 屏幕上大约占宽 67%、高 79% */
+private const val DEFAULT_WIN_W = 950f
+private const val DEFAULT_WIN_H = 630f
 /** 窗口边缘里外多宽算"按在边上"（可以拖着改大小） */
 private const val EDGE_GRAB = 6f
 /** 窗口顶部多高算顶栏：按在它的空白处能拖着移动窗口 */
@@ -810,33 +951,23 @@ private const val MOVE_STRIP = 62f
 private const val TOP_H = 44f
 private const val CAPSULE_H = 68f
 
-/** 胶囊的玻璃：比窗口亮一点、通透一点，下面有一圈阴影把它托起来 */
-private val CAPSULE_GLASS = Theme.GLASS_SIDEBAR.copy(radius = CAPSULE_H / 2f, frost = 0.8f, maxLuma = 0.34f,
-    shadow = ShadowStyle(Color(0f, 0f, 0f, 0.30f), 24f, Vec2(0f, -7f)))
-/** 正在播放页的玻璃：全磨砂、压暗，把垫在下面的封面化成一片流动的颜色，上面的白字看得清 */
-private val NOW_GLASS = GlassStyle(
-    radius = Theme.GLASS_WINDOW.radius,
+/** 胶囊下面的阴影：把它从窗口上托起来 */
+private val CAPSULE_SHADOW = ShadowStyle(Color(0f, 0f, 0f, 0.30f), 24f, Vec2(0f, -7f))
+/**
+ * 正在播放页的磨砂：只模糊、压暗，没有边缘的折射和高光。
+ * 把垫在下面的封面化成一片流动的颜色，上面的白字看得清
+ */
+private val NOW_FROST = GlassStyle(
+    radius = Theme.WINDOW_RADIUS,
     tint = Color(0.03f, 0.03f, 0.05f, 0.34f),
     maxLuma = 0.30f,
     saturation = 1.75f,
     frost = 1f,
-    refraction = 20f,
-    bevel = 24f,
-    dispersion = 0.30f,
-    highlight = 0.9f,
+    refraction = 0f,
+    bevel = 0f,
+    dispersion = 0f,
+    highlight = 0f,
     shadow = ShadowStyle(Color(0f, 0f, 0f, 0f), 0f),
+    // 磨砂模糊得很开：靠边的地方只取里面的颜色，不把窗口外面的游戏画面混进来
+    sampleInset = 96f,
 )
-
-/** 两种玻璃按 [t]（0..1）过渡：胶囊长成正在播放页时用 */
-private fun mixGlass(a: GlassStyle, b: GlassStyle, t: Float): GlassStyle {
-    if (t <= 0f) return a
-    if (t >= 1f) return b
-    fun f(x: Float, y: Float) = x + (y - x) * t
-    return GlassStyle(
-        f(a.radius, b.radius), mixColor(a.tint, b.tint, t), f(a.maxLuma, b.maxLuma), f(a.saturation, b.saturation),
-        f(a.frost, b.frost), f(a.refraction, b.refraction), f(a.bevel, b.bevel), f(a.dispersion, b.dispersion), f(a.highlight, b.highlight),
-        ShadowStyle(mixColor(a.shadow.color, b.shadow.color, t), f(a.shadow.size, b.shadow.size),
-            Vec2(f(a.shadow.offset.x, b.shadow.offset.x), f(a.shadow.offset.y, b.shadow.offset.y))),
-        a.fallback,
-    )
-}

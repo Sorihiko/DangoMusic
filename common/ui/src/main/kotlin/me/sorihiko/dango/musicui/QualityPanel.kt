@@ -5,10 +5,8 @@ import me.sorihiko.dango.music.AudioQuality
 import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.PlaybackQuality
 import me.sorihiko.dango.ui.LayoutBounds
-import me.sorihiko.dango.ui.ShadowStyle
 import me.sorihiko.dango.ui.ShapeStyle
 import me.sorihiko.dango.ui.Theme
-import me.sorihiko.dango.ui.Vec2
 import me.sorihiko.dango.utils.Color
 import kotlin.math.max
 
@@ -77,7 +75,7 @@ internal class QualityPanel(private val ui: Ui) {
         val p = LayoutBounds(right - w, bar.y - 10f - h + (1f - a) * 10f, w, h)
         panelRect = p
         ctx.pushOpacity(a)
-        ctx.drawGlass(p, QUALITY_GLASS)
+        Theme.drawPanel(ctx, p, 20f)
         ui.text(I18n.text("Current song quality"), p.x + 18f, p.y + 18f, 13f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
         val selected = PlaybackQuality.wanted
         var y = p.y + 48f
@@ -123,4 +121,3 @@ internal class QualityPanel(private val ui: Ui) {
     }
 }
 
-private val QUALITY_GLASS = Theme.GLASS_SIDEBAR.copy(radius = 20f, shadow = ShadowStyle(Color(0f, 0f, 0f, 0.22f), 20f, Vec2(0f, -4f)))

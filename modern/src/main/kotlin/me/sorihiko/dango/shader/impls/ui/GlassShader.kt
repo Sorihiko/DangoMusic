@@ -31,6 +31,7 @@ class GlassShader : GlShader(
             "u_Dispersion",
             "u_Highlight",
             "u_Opacity",
+            "u_SampleInset",
         )
     }
 
@@ -59,5 +60,6 @@ class GlassShader : GlShader(
         setUniform1f("u_Dispersion", style.dispersion)
         setUniform1f("u_Highlight", style.highlight)
         setUniform1f("u_Opacity", opacity)
+        setUniform1f("u_SampleInset", style.sampleInset)
     }
 }

@@ -72,7 +72,36 @@ object Theme {
         highlight = 1.1f,
     )
 
+    // ---- 播放器的实心面板（不透明，看不到后面的游戏画面）：越靠前的层越亮 ----
+    /** 播放器窗口四个角的圆角 */
+    const val WINDOW_RADIUS = 14f
+    val PANEL_WINDOW = Color(0.085f, 0.085f, 0.10f, 1f)
+    /** 浮在窗口上面的：底部胶囊、小弹窗、菜单、登录框 */
+    val PANEL_RAISED = Color(0.135f, 0.135f, 0.155f, 1f)
+    val PANEL_BORDER = Color(1f, 1f, 1f, 0.08f)
+    /** 选中的标签、列表里选中的一行：一层淡淡的白 */
+    val PANEL_SELECTION = Color(1f, 1f, 1f, 0.10f)
+    val PANEL_SELECTION_BORDER = Color(1f, 1f, 1f, 0.12f)
+    /** 小弹窗、菜单下面的阴影 */
+    val PANEL_SHADOW = ShadowStyle(Color(0f, 0f, 0f, 0.35f), 20f, Vec2(0f, -4f))
+    /** 播放器窗口、登录框这种大块的阴影 */
+    val DIALOG_SHADOW = ShadowStyle(Color(0f, 0f, 0f, 0.40f), 36f, Vec2(0f, -10f))
+
     // ---- 绘制辅助 ----
+
+    /** 实心面板：底色 + 一圈细边（[border] 透明就不画）+ 阴影 */
+    fun drawPanel(
+        context: RenderContext, bounds: LayoutBounds, radius: Float, fill: Color = PANEL_RAISED,
+        shadow: ShadowStyle = PANEL_SHADOW, border: Color = PANEL_BORDER,
+    ) {
+        if (shadow.size > 0f) context.drawShape(bounds, ShapeStyle(Color.TRANSPARENT, radius, shadow = shadow))
+        if (border.a > 0f) context.drawShape(bounds, ShapeStyle(fill, radius, 1f, border))
+        else context.drawShape(bounds, ShapeStyle(fill, radius))
+    }
+
+    /** 选中的标签 / 行：淡白底 + 细边 */
+    fun drawSelection(context: RenderContext, bounds: LayoutBounds, radius: Float) =
+        context.drawShape(bounds, ShapeStyle(PANEL_SELECTION, radius, 1f, PANEL_SELECTION_BORDER))
 
     fun textWidth(text: String, size: Float, fontPath: String): Float =
         DangoClient.gfx.uiTextWidth(text, size, fontPath)

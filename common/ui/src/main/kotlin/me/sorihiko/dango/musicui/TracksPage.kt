@@ -19,6 +19,7 @@ import me.sorihiko.dango.utils.Color
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 /**
@@ -444,7 +445,7 @@ internal class TracksPage(private val screen: MusicScreen) {
             val label = "${scroll + 1} / $total"
             val lw = ui.width(label, 11f, Theme.FONT_SEMIBOLD) + 18f
             val lb = LayoutBounds(track.x - lw - 10f, th.y + th.height / 2f - 12f, lw, 24f)
-            ui.ctx.drawGlass(lb, Theme.GLASS_SELECTION)
+            Theme.drawSelection(ui.ctx, lb, 12f)
             ui.text(label, lb.x + 9f, lb.y + 7f, 11f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
         }
     }
@@ -481,6 +482,11 @@ internal class TracksPage(private val screen: MusicScreen) {
         ui.text("#", list.x + 12f, list.y, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
         ui.text(I18n.text("TITLE"), list.x + 84f, list.y, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
         val sbW = 16f   // 右边留给滚动条
+        // 够宽时多一列专辑名（点了打开专辑）；看的本来就是一张专辑时不用
+        val onAlbum = ScreenState.page == Page.PLAYLIST && ScreenState.opened?.album == true
+        val albumCol = !onAlbum && list.width - sbW >= 560f
+        val albumX = list.x + ((list.width - sbW) * 0.6f).roundToInt()
+        if (albumCol) ui.text(I18n.text("ALBUM"), albumX, list.y, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
         ui.text(I18n.text("TIME"), list.right - sbW - 12f - ui.width(I18n.text("TIME"), 10f, Theme.FONT_SEMIBOLD), list.y, 10f, Theme.TEXT_TERTIARY, Theme.FONT_SEMIBOLD)
         ctx.drawShape(LayoutBounds(list.x, list.y + 16f, list.width - sbW, 1f), ShapeStyle(Theme.SEPARATOR))
         val body = LayoutBounds(list.x, list.y + 22f, list.width - sbW, list.height - 22f)
@@ -513,7 +519,7 @@ internal class TracksPage(private val screen: MusicScreen) {
             val y = body.y + (at - listPos) * rowH
             if (y > body.y - rowH && y < body.bottom) {
                 val sel = LayoutBounds(body.x, y, body.width, rowH - 4f).scaled(1f + selPress.tick(0f) * 0.02f)
-                ctx.drawGlass(sel, Theme.GLASS_SELECTION)
+                Theme.drawSelection(ctx, sel, 12f)
             }
         }
         for (r in 0..drawnRows) {
@@ -537,19 +543,38 @@ internal class TracksPage(private val screen: MusicScreen) {
                 ui.drawCover(thumb, CoverCache.trackRounded(t, 0.15f), 6f)
                 val tx = thumb.right + 12f
                 val durW = 44f
-                val avail = row.right - durW - 12f - tx
+                val avail = (if (albumCol) albumX - 16f else row.right - durW - 12f) - tx
+                val linkable = !onAlbum && hasAlbum(t)
+                if (albumCol && t.albumName.isNotEmpty()) {
+                    val shown = ui.trim(t.albumName, row.right - 12f - durW - albumX, 12f)
+                    val ab = LayoutBounds(albumX, row.y + 12f, ui.width(shown, 12f), 18f)
+                    val hov = linkable && ui.hover(ab) && clipArea.contains(ui.mx, ui.my)
+                    ui.text(shown, albumX, row.y + 14f, 12f, if (hov) Theme.TEXT_PRIMARY else Theme.TEXT_SECONDARY)
+                    if (linkable) ui.hits += ab.intersect(clipArea) to { screen.openAlbum(t) }
+                }
                 ui.text(ui.trim(t.name, avail, 13f), tx, row.y + 7f, 13f, if (isCur) RED else Theme.TEXT_PRIMARY)
                 drawArtistLinks(screen, t, tx, row.y + 23f, avail, 11f, Theme.TEXT_SECONDARY, clipArea)
                 val d = fmtTime(t.durationMs)
                 ui.text(d, row.right - 12f - ui.width(d, 11f), row.y + 15f, 11f, Theme.TEXT_TERTIARY)
-                ui.hits += row.intersect(clipArea) to {
+                val hb = row.intersect(clipArea)
+                val play = {
                     selPress.v -= 6f
                     playFrom(all, i)
+                }
+                ui.hits += hb to play
+                // 右键：播放 / 下一首播放 / 加到播放列表 / 加到歌单 / 复制链接
+                ui.rightHits += hb to {
+                    screen.trackMenu.openFor(t, ui.mx.toFloat(), ui.my.toFloat(), play, ScreenState.page == Page.QUEUE,
+                        if (linkable) ({ screen.openAlbum(t) }) else null)
                 }
             }
         }
         ui.endClip()
     }
+
+    /** 这首歌能不能点进它的专辑：当前音源的歌，而且带着专辑 ID（酷狗没有专辑时给 "0"） */
+    private fun hasAlbum(t: NeteaseTrack) =
+        t.source == MusicSources.selected && t.albumId.isNotEmpty() && t.albumId.trimStart('0').isNotEmpty()
 
     // ---------------------------------------------------------------- 封面墙（Coverflow）
 

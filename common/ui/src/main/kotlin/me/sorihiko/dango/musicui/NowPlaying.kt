@@ -62,6 +62,10 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
     private val queueHover = Spring(300f, 26f)
     private val progKnob = Spring(300f, 26f)
 
+    /** 背景流动用的时钟（秒，已经按速度缩过），见 [drawFluid] */
+    private var fluidTime = 0f
+    private var fluidLast = 0L
+
     private var progRect = LayoutBounds()
     private var seeking = false
     private var seekFraction = 0f
@@ -86,18 +90,27 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
      * 在 [rect]（圆角 [radius]）里画几张放大、慢慢转动的封面。画完之后外面重新截一次背景，
      * 再在同一个位置画液态玻璃，这些封面就被模糊成流动的色块。只画在圆角里面，不会从玻璃的圆角外露出来
      */
-    fun drawFluid(rect: LayoutBounds, radius: Float, alpha: Float) {
+    fun drawFluid(rect: LayoutBounds, radius: Float, alpha: Float, outer: LayoutBounds? = null) {
         val t = MusicPlayer.shownTrack ?: return
         val tex = CoverCache.track(t) ?: return
         val inset = radius * 0.3f + 1.5f
-        val clip = rect.expand(-inset, -inset)
+        // [outer]：外面还要再裁一层（胶囊滑出窗口时只画窗口里的部分）；裁剪不能套着用，在这里合成一个
+        val inner = rect.expand(-inset, -inset)
+        val clip = if (outer != null) inner.intersect(outer) else inner
         if (clip.width < 6f || clip.height < 6f || alpha < 0.01f) return
         val ctx = ui.ctx
-        val time = (System.nanoTime() % 7_200_000_000_000L) / 1e9f
         val pulse = beat.x.coerceIn(0f, 1.2f)
         val cx = rect.x + rect.width / 2f
         val cy = rect.y + rect.height / 2f
         val diag = sqrt(rect.width * rect.width + rect.height * rect.height)
+        // 游走和转动的幅度都跟着这块的大小走，同样的转速下窗口越大、色块在屏幕上动得越快。
+        // 所以转速按大小反过来缩（对角线超过 FLUID_REF_DIAG 就按比例变慢），再整体放慢一点；
+        // 时间是一帧一帧累加的，展开 / 拖窗口时转速变了也不会跳
+        val now = System.nanoTime()
+        val dt = if (fluidLast == 0L) 0f else ((now - fluidLast) / 1e9f).coerceIn(0f, 0.1f)
+        fluidLast = now
+        fluidTime = (fluidTime + dt * FLUID_SPEED * min(1f, FLUID_REF_DIAG / max(diag, 1f))) % 7200f
+        val time = fluidTime
         ui.beginClip(clip)
         ctx.pushOpacity(alpha)
         for (i in 0 until 3) {
@@ -120,8 +133,12 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
 
     // ---------------------------------------------------------------- 绘制
 
-    /** [r] = 这一帧的大小（从胶囊长到窗口）；[discFrom] / [discAngle] = 胶囊里唱片的位置和转角 */
-    fun draw(r: LayoutBounds, discFrom: LayoutBounds, discAngle: Float) {
+    /**
+     * [r] = 这一帧的大小（从胶囊 / 主页的封面长到窗口）；[discFrom] / [discAngle] = 封面从哪里长出来、转角。
+     * [squareFrom] = 从主页播放台的方形封面长出来（一开始就是方的），否则从胶囊里的圆唱片
+     */
+    fun draw(r: LayoutBounds, discFrom: LayoutBounds, discAngle: Float, squareFrom: Boolean = false) {
+        this.squareFrom = squareFrom
         val ctx = ui.ctx
         val t = MusicPlayer.shownTrack
         // 内容在长到三分之一以后才淡入
@@ -132,15 +149,15 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
         val split = lyricSplit.tick(if (hasLyrics) 1f else 0f).coerceIn(0f, 1f)
         val pulse = beat.x.coerceIn(0f, 1.2f)
 
-        drawSpectrum(r, a, playing)
-
-        // 左列：封面 + 歌名 + 进度 + 控制，作为一个整体竖直居中
+        // 左列：封面 + 歌名 + 进度 + 控制，作为一个整体竖直居中；高度上给底部的频谱留出一点地方
         val pad = 40f
         val leftW = r.width * (1f - 0.54f * split)
         val colCx = r.x + leftW / 2f
-        val size = min(leftW - pad * 2f, r.height - 300f).coerceIn(120f, 400f)
+        val size = min(leftW - pad * 2f, r.height - 340f).coerceIn(120f, 400f)
         val blockH = size + 180f
         val top = r.y + max(58f, (r.height - blockH) / 2f - 8f)
+        // 频谱最高只长到控制按钮下面（播放键放大时也不碰到）
+        drawSpectrum(r, a, playing, top + size + 24f + 64f + 64f + 29f + 8f)
         val x0 = colCx - size / 2f
         val k = coverScale.tick(if (playing) 1f else 0.88f) * (1f + 0.02f * pulse)
         val coverTo = LayoutBounds(x0, top, size, size).scaled(k)
@@ -200,7 +217,7 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
 
             // 控制：播放模式 / 上一首 / 播放 / 下一首 / 队列（封面太小时两头的按钮让位）
             val cy = progRect.y + 64f
-            bar.drawTransport(colCx, cy, min(80f, size * 0.29f), 58f)
+            bar.drawTransport(colCx, cy, max(min(80f, size * 0.29f), 54f), 58f)
             if (size >= 236f) {
                 bar.drawModeButton(LayoutBounds(x0 - 2f, cy - 16f, 32f, 32f), cy)
                 val qb = LayoutBounds(x0 + size - 30f, cy - 16f, 32f, 32f)
@@ -226,9 +243,11 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
      * 封面：展开时从胶囊里的圆唱片长成方的大封面（圆的淡出、方的淡入，转角慢慢转正），
      * 后面一团强调色的光，跟着鼓点亮一下
      */
+    private var squareFrom = false
+
     private fun drawCover(t: NeteaseTrack?, rect: LayoutBounds, discAngle: Float, a: Float, pulse: Float) {
         val ctx = ui.ctx
-        val sq = ((p - 0.12f) / 0.5f).coerceIn(0f, 1f)
+        val sq = if (squareFrom) 1f else ((p - 0.12f) / 0.5f).coerceIn(0f, 1f)
         if (a > 0.01f) {
             ctx.drawShape(rect.expand(-8f, -8f), ShapeStyle(Color.TRANSPARENT, 16f,
                 shadow = ShadowStyle(RED.copy(a = (0.30f + 0.22f * pulse.coerceAtMost(1f)) * a), 44f + 14f * pulse, Vec2(0f, -12f))))
@@ -248,8 +267,8 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
         }
     }
 
-    /** 底部的频谱：低音在中间、高音在两边，一排往上长的细条 */
-    private fun drawSpectrum(r: LayoutBounds, a: Float, playing: Boolean) {
+    /** 底部的频谱：低音在中间、高音在两边，一排往上长的细条；[ceiling] 以上不长（不盖住控制按钮） */
+    private fun drawSpectrum(r: LayoutBounds, a: Float, playing: Boolean, ceiling: Float) {
         val got = playing && !MusicPlayer.external && Spectrum.at(MusicPlayer.positionMs, bandsNow)
         val up = 1f - exp(-ui.frameDt / 40f)
         val down = 1f - exp(-ui.frameDt / 170f)
@@ -265,7 +284,8 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
         val step = (r.width - 76f) / n
         val bw = max(2f, step * 0.5f)
         val base = r.bottom - 18f
-        val maxH = min(88f, r.height * 0.15f)
+        val maxH = min(min(88f, r.height * 0.15f), base - 3f - ceiling)
+        if (maxH <= 4f) return
         val c = RED
         ui.ctx.pushOpacity(a)
         for (i in 0 until n) {
@@ -464,6 +484,11 @@ private const val LINE_H = 31f
 /** 翻译那一行的高度、两句之间的间隔 */
 private const val TRANS_H = 21f
 private const val GAP = 15f
+
+/** 背景流动的整体速度（1 = 原来的速度） */
+private const val FLUID_SPEED = 0.6f
+/** 背景这块的对角线超过这个大小（逻辑像素）后，转速按比例变慢，色块在屏幕上的移动速度就不再随窗口变大 */
+private const val FLUID_REF_DIAG = 400f
 
 /**
  * 播放器界面（正在播放页、主页）自己拉的歌词：歌词模块关着时这里也要有歌词。
