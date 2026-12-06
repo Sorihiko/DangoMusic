@@ -2,7 +2,7 @@
 
 <h1 align="center">Dango Music</h1>
 
-<p align="center"><em>A Minecraft mod that brings NetEase Cloud Music, QQ Music and Kugou into the game: liquid-glass player, 3D in-world lyrics, song card HUD, Dynamic Island and Listen Together.</em></p>
+<p align="center"><em>A Minecraft mod that brings NetEase Cloud Music, QQ Music and Kugou into the game: music player, 3D in-world lyrics, cockpit lyrics, song card HUD, Dynamic Island and Listen Together.</em></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Sorihiko/DangoMusic?style=for-the-badge&label=license&labelColor=555555&color=FF5C8A" alt="License"></a>
@@ -10,7 +10,7 @@
   <a href="https://github.com/Sorihiko/DangoMusic/releases"><img src="https://img.shields.io/github/v/release/Sorihiko/DangoMusic?style=for-the-badge&label=dango&labelColor=555555&color=FF5C8A" alt="Version"></a>
 </p>
 
-在 Minecraft 里听网易云音乐 / QQ 音乐 / 酷狗的 mod：液态玻璃播放器、漂浮在世界里的 3D 歌词、Song card、灵动岛，还能和朋友一起听歌。
+在 Minecraft 里听网易云音乐 / QQ 音乐 / 酷狗的 mod：播放器、漂浮在世界里的 3D 歌词、驾驶舱歌词、Song card、灵动岛，还能和朋友一起听歌。
 
 <p align="center"><img src="docs/screenshots/lyrics-3d.jpg" alt="3D 歌词" width="100%"></p>
 
@@ -20,13 +20,13 @@
 
 ## 功能
 
-- **播放器**（默认按 `M`，主菜单也能打开）：推荐、排行榜、我的歌单、搜索，列表 / 封面墙两种视图
+- **播放器**（默认按 `M`，主菜单也能打开）：首页、推荐、排行榜、歌单、搜索，列表 / 封面墙两种视图；右键歌曲可以下一首播放、加到歌单、查看专辑
 - **三个音源**：网易云 / QQ 音乐 / 酷狗，都在游戏内扫码登录（会员歌曲需要对应平台的会员）
-- **歌词**：逐字歌词，3D 歌词漂浮在世界里，带发光、抖动、文闪等效果
-- **Song card / 灵动岛**：屏幕上显示正在播放
-- **歌手页**：点歌手名看热门歌曲、专辑和简介
+- **歌词**：逐字歌词，3D 歌词漂浮在世界里，带发光、抖动、文闪等效果；驾驶舱歌词贴在屏幕一侧
+- **Song card / 灵动岛**：屏幕上显示正在播放，打开聊天栏可以直接拖到别的位置
+- **歌手页 / 专辑页**：点歌手名看热门歌曲、专辑和简介，点专辑名看整张专辑
 - **一起听歌**：分享房间码，所有人同步到同一首歌、同一秒；局域网 / 内网穿透联机时直接经房主的游戏同步，不用 Firebase、不用代理；不在同一个服务器、不是同一个 MC 版本也能经 Firebase 一起听
-- 设置都在播放器侧栏的 ⚙ 里，可以绑定快捷键
+- 设置在播放器右上角的 ⚙ 里，按类别分开，可以绑定快捷键
 
 更新内容见 [1.8.0 更新日志](docs/CHANGELOG-1.8.0.md)。
 
