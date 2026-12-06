@@ -135,6 +135,26 @@
 不想用 Firebase、想自己架服务器的，可以看第三方的自建服务端 [dango-party-server](https://github.com/Tea-chabai/dango-party-server)（非官方维护）。
 </details>
 
+## 专用服务器（独立开服器）
+
+「一起听歌」需要一条同步通道。本 mod 的 `fabric.mod.json` 是 `"environment": "client"`、
+只有 `client` 入口，**专用服务器上不会加载它**，因此没有 `dangomusic:party` 通道，
+客户端会退回 Firebase（国内通常需要代理才能连上）。
+
+上面说的「局域网 / 内网穿透联机时直接经房主的游戏同步」只在**房主的游戏本身就是服务端**
+（单人存档点「对局域网开放」）时成立；用独立开服器时房主只是普通客户端，这条路径不存在。
+
+在专用服务器上可选的做法：
+
+| 做法 | 说明 |
+|---|---|
+| Firebase | 让每个人都能连上 `*.googleapis.com`（代理 / TUN），或自建 Firebase 项目并让所有人共用同一个 |
+| 自建中转 | 把 `firebase.properties` 里的 `relayUrl` 指向兼容协议的自建后端（例如社区维护的 dango-party-server） |
+| 服务端 mod | 用 [dango-party-server](https://github.com/AngelicaeTao/dango-party-server)（第三方，GPL-3.0，未使用本仓库代码）在服务端补上同一条通道：房间数据留在服务器内存，不经过 Firebase、不用代理、不用开端口 |
+
+更彻底的解法是让本 mod 自身支持专用服（`environment` 改为 `"*"`、把 `PartyNetwork.register()`
+拆成服务端 / 客户端两半、服务端用 `ServerPlayNetworking` 给玩家发包），见
+[#92](https://github.com/Sorihiko/DangoMusic/issues/92)。
 ## 说明
 
 使用各音乐平台的非官方接口，仅供个人学习交流，歌曲版权归各平台和版权方所有。
