@@ -361,6 +361,8 @@ class MusicScreen(
             Accent.tick(ui.frameDt)
             np.tick()
             bar.pollNotices()
+            // Spotify 那边出错（没有设备、要 Premium……）：提示一下
+            me.sorihiko.dango.music.SpotifyConnect.takeNotice()?.let { Library.showTemporaryStatus(it, 6_000L) }
             grid.tick()
             home.tick()
             tracks.tick()

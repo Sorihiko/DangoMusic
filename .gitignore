@@ -15,6 +15,8 @@ out/
 
 # Firebase 配置（含 API Key），不上传；模板见 firebase.properties.example
 common/core/src/main/resources/firebase.properties
+# Spotify Client ID（可选），模板见 spotify.properties.example
+common/core/src/main/resources/spotify.properties
 
 # JVM crash dumps (e.g. the Java 25 C2 crash) and any other logs
 hs_err_pid*.log
@@ -25,6 +27,7 @@ replay_pid*.log
 config/dangomusic/
 firebase_auth.json
 netease_cookie.txt
+spotify_auth.json
 
 # Editor / OS / tool leftovers
 .vscode/

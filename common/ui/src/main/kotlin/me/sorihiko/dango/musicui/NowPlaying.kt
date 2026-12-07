@@ -177,7 +177,7 @@ internal class NowPlaying(private val screen: MusicScreen, private val bar: Play
 
             // 歌名 / 歌手 / 红心
             val ty = top + size + 24f
-            val canLike = t != null && !MusicPlayer.external && MusicSources.api(t.source).canLike
+            val canLike = t != null && MusicPlayer.libraryActions(t) && MusicSources.api(t.source).canLike
             val textW = size - (if (canLike) 38f else 0f)
             ui.text(ui.trim(t?.name ?: I18n.text("Not playing"), textW, 20f, Theme.FONT_DISPLAY), x0, ty, 20f, Theme.TEXT_PRIMARY, Theme.FONT_DISPLAY)
             // 有提示（这首放不了、房主没开成员控制、正在加载…）时，歌手那一行先让给提示

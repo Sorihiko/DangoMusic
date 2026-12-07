@@ -34,7 +34,7 @@ internal class AddPanel(private val ui: Ui) {
 
     /** 现在这首能不能加到歌单 */
     fun available(t: NeteaseTrack?): Boolean =
-        t != null && !MusicPlayer.external && MusicSources.api(t.source).canAddToPlaylist
+        t != null && MusicPlayer.libraryActions(t) && MusicSources.api(t.source).canAddToPlaylist
 
     fun drawButton(b: LayoutBounds, t: NeteaseTrack) {
         buttonRect = b

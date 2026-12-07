@@ -129,13 +129,22 @@ object MusicPlayer {
 
     // ---------------------------------------------------------------- 别的播放器（系统媒体）
 
-    /** 自己没在放、别的播放器在放（设置里打开了"显示其它播放器"）：界面和 HUD 显示它，按钮也转给它 */
-    val external: Boolean get() = !active && SystemMedia.track != null
-    val shownTrack: NeteaseTrack? get() = if (external) SystemMedia.track else current
-    val shownState: State get() = if (external) (if (SystemMedia.playing) State.PLAYING else State.PAUSED) else state
-    val shownPositionMs: Long get() = if (external) SystemMedia.positionMs else positionMs
-    val shownDurationMs: Long get() = if (external) SystemMedia.durationMs else durationMs
-    val shownActive: Boolean get() = active || SystemMedia.track != null
+    /**
+     * 自己没在放、别的播放器在放：界面和 HUD 显示它，按钮也转给它。
+     * Spotify（Spotify 音源的歌、或者设置里打开了"显示 Spotify 正在放的歌"）优先于系统媒体（设置里的"显示其它播放器"）
+     */
+    val external: Boolean get() = !active && (SpotifyConnect.track != null || SystemMedia.track != null)
+    /** 显示的别的播放器是 Spotify */
+    val externalSpotify: Boolean get() = !active && SpotifyConnect.track != null
+    val shownTrack: NeteaseTrack? get() = if (externalSpotify) SpotifyConnect.track else if (external) SystemMedia.track else current
+    val shownState: State get() = if (external) (if (if (externalSpotify) SpotifyConnect.playing else SystemMedia.playing) State.PLAYING else State.PAUSED) else state
+    val shownPositionMs: Long get() = if (externalSpotify) SpotifyConnect.positionMs else if (external) SystemMedia.positionMs else positionMs
+    val shownDurationMs: Long get() = if (externalSpotify) SpotifyConnect.durationMs else if (external) SystemMedia.durationMs else durationMs
+    val shownActive: Boolean get() = active || SpotifyConnect.track != null || SystemMedia.track != null
+
+    /** 红心、加到歌单能不能用在 [t] 上：显示着别的播放器时，只有 Spotify 自己的歌（不含播客）可以 */
+    fun libraryActions(t: NeteaseTrack): Boolean =
+        !external || (externalSpotify && t.source == MusicSource.SPOTIFY && !t.nativeId.startsWith("episode:"))
 
     // ---------------------------------------------------------------- 队列控制
 
@@ -190,6 +199,7 @@ object MusicPlayer {
      * 就是正在放的这首时不动
      */
     @Synchronized fun insertNext(track: NeteaseTrack): QueueAdd {
+        spotifyQueue(track)?.let { return it }
         if (!canEditQueue || !canPlay(track)) return QueueAdd.REFUSED
         val q = queue
         if (!active || index !in q.indices) return startWith(track)
@@ -206,12 +216,34 @@ object MusicPlayer {
 
     /** 加到播放列表：接在队列最后，不打断正在放的；已经在队列里就不再加 */
     @Synchronized fun enqueue(track: NeteaseTrack): QueueAdd {
+        spotifyQueue(track)?.let { return it }
         if (!canEditQueue || !canPlay(track)) return QueueAdd.REFUSED
         val q = queue
         if (!active || index !in q.indices) return startWith(track)
         if (q.any { it.key == track.key }) return QueueAdd.ALREADY
         queue = q + track
         return QueueAdd.ADDED
+    }
+
+    /** Spotify 正在放、又点了 Spotify 的歌"下一首播放 / 加到播放列表"：加进 Spotify 自己的队列 */
+    private fun spotifyQueue(track: NeteaseTrack): QueueAdd? {
+        if (track.source != MusicSource.SPOTIFY || !externalSpotify || party.role != me.sorihiko.dango.party.ListenParty.Role.NONE) return null
+        SpotifyConnect.addToQueue(track)
+        return QueueAdd.ADDED
+    }
+
+    /** Spotify 的歌没有音频地址：停掉自己的播放，让玩家的 Spotify App 从这首开始放 */
+    private fun playOnSpotify(q: List<NeteaseTrack>, idx: Int) {
+        index = idx
+        upNext.remove(q[idx].key)
+        ++generation
+        stopLine()
+        audio = null
+        current = null
+        state = State.STOPPED
+        message = ""
+        radio = null
+        SpotifyConnect.play(q, idx, shuffle)
     }
 
     private val failedTracks = HashSet<String>()
@@ -232,6 +264,8 @@ object MusicPlayer {
         val track = q[idx]
         if (!canPlay(track)) return
         if (party.canControl) return party.requestPlay(track)
+        if (track.source == MusicSource.SPOTIFY) return playOnSpotify(q, idx)
+        SpotifyConnect.pauseForLocal()
         index = idx
         upNext.remove(track.key)
         val gen = ++generation
@@ -285,6 +319,10 @@ object MusicPlayer {
             return false
         }
         if (me.sorihiko.dango.party.ListenParty.role == me.sorihiko.dango.party.ListenParty.Role.NONE || me.sorihiko.dango.party.ListenParty.supportsSource(track.source)) return true
+        if (track.source == MusicSource.SPOTIFY) {
+            message = "Spotify songs play in your own Spotify app and can't be shared in Listen Together."
+            return false
+        }
         message = "This source is unavailable in this room. Create a new room with the updated mod."
         return false
     }
@@ -295,6 +333,7 @@ object MusicPlayer {
      */
     @Synchronized fun playTrackAt(track: NeteaseTrack, startAt: () -> Long, paused: Boolean) {
         if (!canPlay(track)) return
+        SpotifyConnect.pauseForLocal()
         queue = listOf(track)
         upNext.clear()
         radio = null
@@ -350,6 +389,7 @@ object MusicPlayer {
     }
 
     fun next() {
+        if (externalSpotify) return SpotifyConnect.next()
         if (external) return SystemMedia.next()
         if (lockedByHost()) return
         if (party.canControl) return party.requestNext()
@@ -371,6 +411,7 @@ object MusicPlayer {
     }
 
     fun prev() {
+        if (externalSpotify) return SpotifyConnect.prev()
         if (external) return SystemMedia.prev()
         if (lockedByHost()) return
         if (party.canControl) return party.requestPrev()
@@ -388,6 +429,7 @@ object MusicPlayer {
     }
 
     fun togglePause() {
+        if (externalSpotify) return SpotifyConnect.togglePause()
         if (external) return SystemMedia.togglePause()
         if (lockedByHost()) return
         // 一起听的成员：本地先生效，再告诉房主
@@ -416,6 +458,7 @@ object MusicPlayer {
     }
 
     fun seek(ms: Long) {
+        if (externalSpotify) return SpotifyConnect.seek(ms)
         if (external) return SystemMedia.seek(ms)
         if (audio == null) return
         if (lockedByHost()) return

@@ -70,7 +70,7 @@ internal class TrackMenu(private val ui: Ui) {
                 }
             }
         }
-        val canAdd = !MusicPlayer.external && MusicSources.api(t.source).canAddToPlaylist
+        val canAdd = MusicPlayer.libraryActions(t) && MusicSources.api(t.source).canAddToPlaylist
         val link = linkOf(t)
         if (canAdd || link != null || album != null) list += Item(null)
         if (album != null) list += Item(I18n.text("Go to album")) { close(); album() }
@@ -94,12 +94,17 @@ internal class TrackMenu(private val ui: Ui) {
 
     private fun notice(key: String) = Library.showTemporaryStatus(I18n.text(key), 2_500L)
 
-    /** 网页上能打开的歌曲地址；网易云和 QQ 音乐有，酷狗、云盘里的歌、别的播放器配不上的歌没有 */
+    /** 网页上能打开的歌曲地址；网易云、QQ 音乐和 Spotify 有，酷狗、云盘里的歌、别的播放器配不上的歌没有 */
     private fun linkOf(t: NeteaseTrack): String? {
         if (t.cloud || t.nativeId.startsWith(SystemMedia.PLACEHOLDER_PREFIX)) return null
         return when (t.source) {
             MusicSource.NETEASE -> if (t.id > 0) "https://music.163.com/song?id=${t.id}" else null
             MusicSource.QQ -> if (t.nativeId.matches(Regex("[A-Za-z0-9]{1,64}"))) "https://y.qq.com/n/ryqq/songDetail/${t.nativeId}" else null
+            MusicSource.SPOTIFY -> when {
+                t.nativeId.matches(Regex("[A-Za-z0-9]{22}")) -> "https://open.spotify.com/track/${t.nativeId}"
+                t.nativeId.startsWith("episode:") -> "https://open.spotify.com/episode/${t.nativeId.removePrefix("episode:")}"
+                else -> null
+            }
             else -> null
         }
     }

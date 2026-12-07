@@ -7,7 +7,7 @@ import java.security.MessageDigest
 
 /** Persistent provider names; never use a process-local counter as a song identifier. */
 enum class MusicSource(val key: String, val label: String) {
-    NETEASE("netease", "NetEase"), QQ("qq", "QQ Music"), KUGOU("kugou", "Kugou");
+    NETEASE("netease", "NetEase"), QQ("qq", "QQ Music"), KUGOU("kugou", "Kugou"), SPOTIFY("spotify", "Spotify");
 }
 
 /** Only locally-authored public messages belong here; never include a token or request URL. */
@@ -110,6 +110,14 @@ object MusicSources {
         MusicSource.NETEASE -> netease
         MusicSource.QQ -> QqMusicSource
         MusicSource.KUGOU -> KugouMusicSource
+        MusicSource.SPOTIFY -> SpotifyMusicSource
+    }
+
+    /** 这个音源登录了没有 */
+    fun loggedIn(source: MusicSource): Boolean = when (source) {
+        MusicSource.NETEASE -> NeteaseApi.loggedIn
+        MusicSource.SPOTIFY -> SpotifyAuth.loggedIn
+        else -> NativeAccounts.get(source) != null
     }
 
     /** 专辑页的标题：歌里没带专辑名时写"未知专辑" */

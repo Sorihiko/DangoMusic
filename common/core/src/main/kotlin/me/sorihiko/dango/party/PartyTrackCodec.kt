@@ -22,6 +22,8 @@ internal object PartyTrackCodec {
             MusicSource.NETEASE -> native.toLongOrNull()?.takeIf { it > 0 } ?: return null
             MusicSource.QQ -> if (validMid(native)) MusicSources.stableId(source,native) else return null
             MusicSource.KUGOU -> if (native.matches(Regex("[A-F0-9]{32}"))) MusicSources.stableId(source,native) else return null
+            // Spotify 的歌在各人自己的 Spotify App 里放，一起听不支持
+            MusicSource.SPOTIFY -> return null
         }
         val media = data.text("mediaId").ifEmpty { native }
         val album = data.text("albumId")

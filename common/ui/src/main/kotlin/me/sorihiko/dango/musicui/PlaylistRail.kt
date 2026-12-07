@@ -146,7 +146,7 @@ internal class PlaylistRail(private val screen: MusicScreen) {
         if (list.isEmpty()) {
             // 提示写在云盘那一行的下面，不和它叠在一起
             val my = area.y + (if (cloud != null) rowH else 0f)
-            val loggedIn = if (source == MusicSource.NETEASE) NeteaseApi.loggedIn else NativeAccounts.get(source) != null
+            val loggedIn = MusicSources.loggedIn(source)
             val loading = if (tab == 2) Library.albumsLoading else Library.playlistsLoading
             val msg = when {
                 tab == 2 && !MusicSources.api(source).hasSavedAlbums -> I18n.text("Saved albums aren't available for this source")

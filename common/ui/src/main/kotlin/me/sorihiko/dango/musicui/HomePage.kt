@@ -194,7 +194,7 @@ internal class HomePage(private val screen: MusicScreen, private val bar: Player
     }
 
     /** 播放台上能不能点红心（排版算高度和画按钮都用它，两边要一致） */
-    private fun deckCanLike(t: NeteaseTrack): Boolean = !MusicPlayer.external && MusicSources.api(t.source).canLike
+    private fun deckCanLike(t: NeteaseTrack): Boolean = MusicPlayer.libraryActions(t) && MusicSources.api(t.source).canLike
 
     private fun drawDeck(cx: Float, top: Float, colW: Float, artistSize: Float, coverS: Float, t: NeteaseTrack, playing: Boolean) {
         val ctx = ui.ctx

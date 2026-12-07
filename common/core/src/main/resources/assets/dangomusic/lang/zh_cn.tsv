@@ -524,3 +524,46 @@ Could not read your saved albums. Please retry.	没能读到收藏的专辑，�
 Filter albums...	筛选专辑…
 QQ Music daily picks are unavailable. Please retry.	暂时读不到 QQ 音乐的每日推荐，请重试。
 Kugou playlist is unavailable. Please retry.	读不到这个酷狗歌单，请重试。
+Log in to Spotify first.	请先登录 Spotify。
+Spotify login is no longer valid. Please log in again.	Spotify 登录已失效，请重新登录。
+Could not reach Spotify. Check your network and try again.	连不上 Spotify，请检查网络后重试。
+Port 43117 is in use. Close the program using it and try again.	端口 43117 被占用，请关掉占用它的程序后重试。
+Spotify login was cancelled.	Spotify 登录已取消。
+Spotify login failed. Please try again.	Spotify 登录失败，请重试。
+Spotify rejected the Client ID. Check it in the Spotify dashboard.	Spotify 不认这个 Client ID，请到 Spotify 开发者后台检查。
+Spotify accepted the login but refused to read your profile. In the Spotify dashboard, add your account under User Management.	Spotify 接受了登录，但不让读取账号资料。请在 Spotify 开发者后台的 User Management 里加上你的账号。
+Spotify is limiting requests. Please wait a moment and try again.	Spotify 限制了请求频率，请稍等一会儿再试。
+Controlling Spotify playback requires Spotify Premium.	控制 Spotify 播放需要 Spotify Premium。
+No Spotify device found. Open Spotify on this computer or your phone, then try again.	找不到 Spotify 设备。请在这台电脑或手机上打开 Spotify 后重试。
+Spotify refused this request. Your Spotify app may only allow accounts added under User Management in the dashboard.	Spotify 拒绝了这个请求。你的 Spotify App 可能只允许开发者后台 User Management 里加过的账号使用。
+Spotify could not find this item.	Spotify 找不到这个内容。
+Spotify is having problems right now. Please try again later.	Spotify 暂时出了问题，请稍后再试。
+Spotify request failed. Please try again.	Spotify 请求失败，请重试。
+Log in to Spotify to search.	请登录 Spotify 后再搜索。
+Log in to Spotify to read your library.	请登录 Spotify 以读取你的音乐库。
+Log in to Spotify to change Liked Songs.	请登录 Spotify 后再修改"已点赞的歌曲"。
+Liked Songs	已点赞的歌曲
+Your top tracks	你的热门歌曲
+Recently played	最近播放
+Spotify only lets this app read playlists you own or collaborate on.	Spotify 只允许读取你自己创建或参与协作的歌单。
+This song is not from Spotify.	这首歌不是 Spotify 的。
+Spotify songs play in your own Spotify app and can't be shared in Listen Together.	Spotify 的歌在你自己的 Spotify App 里播放，不能在一起听里分享。
+Spotify only allows playback in its own app. Dango controls your Spotify app (Premium required) and shows lyrics in game.	Spotify 只允许在它自己的 App 里播放。Dango 会控制你的 Spotify App（需要 Premium），并在游戏里显示歌词。
+Create an app in the Spotify developer dashboard (Web API).	在 Spotify 开发者后台新建一个 App（勾选 Web API）。
+Add this Redirect URI:	添加这个 Redirect URI：
+Copy the app's Client ID, then click Paste Client ID.	复制这个 App 的 Client ID，然后点"粘贴 Client ID"。
+The clipboard doesn't contain a Client ID (32 letters and digits).	剪贴板里不是 Client ID（32 位字母和数字）。
+Paste Client ID	粘贴 Client ID
+Open dashboard	打开开发者后台
+Copy Redirect URI	复制 Redirect URI
+Finish logging in in your browser. If it didn't open, copy the link into your browser.	请在浏览器里完成登录。浏览器没打开的话，复制链接到浏览器里打开。
+Logging in…	正在登录…
+Login timed out. Please try again.	登录超时，请重试。
+Client ID	Client ID
+Redirect URI	Redirect URI
+Open browser	打开浏览器
+Try again	重试
+Change Client ID	更换 Client ID
+Show Spotify playback	显示 Spotify 正在放的歌
+When logged in to Spotify, show what your Spotify app is playing (on any device) with lyrics, even if it wasn't started from Dango	登录 Spotify 后，显示你的 Spotify App（任何设备上）正在放的歌和歌词，不是从 Dango 开始放的也显示
+Spotify and Windows media	Spotify 和 Windows 媒体

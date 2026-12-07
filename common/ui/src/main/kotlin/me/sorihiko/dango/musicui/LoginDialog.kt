@@ -9,11 +9,14 @@ import me.sorihiko.dango.music.NeteaseLogin
 import me.sorihiko.dango.music.NativeLogin
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
+import me.sorihiko.dango.music.SpotifyAuth
 import me.sorihiko.dango.platform.Keys
 import me.sorihiko.dango.ui.LayoutBounds
 import me.sorihiko.dango.ui.ShapeStyle
 import me.sorihiko.dango.ui.Theme
 import me.sorihiko.dango.utils.Color
+
+private val SPOTIFY_GREEN = Color.fromHex("#1ED760")
 
 /** 扫码登录弹窗：盖在整个播放器上面，开着时其它地方不响应 */
 internal class LoginDialog(private val screen: MusicScreen) {
@@ -33,7 +36,8 @@ internal class LoginDialog(private val screen: MusicScreen) {
     }
 
     val visible: Boolean get() = showing
-    private val native: Boolean get() = provider != MusicSource.NETEASE
+    private val spotify: Boolean get() = provider == MusicSource.SPOTIFY
+    private val native: Boolean get() = provider != MusicSource.NETEASE && !spotify
     private val state get() = if (native) NativeLogin.state else NeteaseLogin.state
     private val image get() = if (native) NativeLogin.qrImage else NeteaseLogin.qrImage
     /** 酷狗：普通版和概念版两个码并排 */
@@ -42,16 +46,17 @@ internal class LoginDialog(private val screen: MusicScreen) {
     fun open() {
         showing = true
         provider = MusicSources.selected
-        if (native) NativeLogin.start(provider) else NeteaseLogin.start()
+        if (spotify) SpotifyAuth.start() else if (native) NativeLogin.start(provider) else NeteaseLogin.start()
     }
 
     fun close() {
         showing = false
-        if (native) NativeLogin.cancel() else NeteaseLogin.cancel()
+        if (spotify) SpotifyAuth.reset() else if (native) NativeLogin.cancel() else NeteaseLogin.cancel()
     }
 
     /** 新二维码生成后传成贴图（每帧调用，没变化就什么都不做） */
     fun uploadQr() {
+        if (spotify) return
         val img = image ?: return
         val version = if (native) NativeLogin.qrVersion else NeteaseLogin.qrVersion
         if (version == qrUploaded && uploadedProvider == provider) return
@@ -74,6 +79,10 @@ internal class LoginDialog(private val screen: MusicScreen) {
     fun draw() {
         val ctx = ui.ctx
         hits.clear()
+        if (spotify) {
+            drawSpotify()
+            return
+        }
         val state = this.state
         if (state == NeteaseLogin.State.SUCCESS) {
             showing = false
@@ -205,6 +214,93 @@ internal class LoginDialog(private val screen: MusicScreen) {
             hits += b to { NativeLogin.start(provider) }
         }
     }
+
+    /** Spotify：没有二维码。先粘贴自己的 Client ID，再在浏览器里登录 */
+    private fun drawSpotify() {
+        val ctx = ui.ctx
+        val state = SpotifyAuth.state
+        if (state == NeteaseLogin.State.SUCCESS) {
+            showing = false
+            SpotifyAuth.reset()
+            Library.refreshAll()
+            return
+        }
+        ctx.drawShape(LayoutBounds(0f, 0f, ui.lw, ui.lh), ShapeStyle(Color(0f, 0f, 0f, 0.45f)))
+        val w = 420f
+        val h = 330f
+        val box = LayoutBounds((ui.lw - w) / 2f, (ui.lh - h) / 2f, w, h)
+        Theme.drawPanel(ctx, box, Theme.WINDOW_RADIUS, shadow = Theme.DIALOG_SHADOW)
+        ui.text(I18n.text("Log in") + " · Spotify", box.x + 20f, box.y + 20f, 18f, Theme.TEXT_PRIMARY, Theme.FONT_SEMIBOLD)
+        val closeB = LayoutBounds(box.right - 38f, box.y + 14f, 24f, 24f)
+        ctx.drawShape(closeB, ShapeStyle(if (ui.hover(closeB)) Theme.CARD_HOVER else Theme.CARD, 12f))
+        ui.text("x", closeB.x + 8.5f, closeB.y + 7f, 12f, Theme.TEXT_PRIMARY, Theme.FONT_MEDIUM)
+        hits += closeB to { close() }
+
+        val x = box.x + 20f
+        val textW = w - 40f
+        var y = box.y + 56f
+        fun para(text: String, color: Color = Theme.TEXT_SECONDARY, size: Float = 12f) {
+            for (line in ui.wrap2(text, textW, size)) {
+                ui.text(line, x, y, size, color)
+                y += size + 4f
+            }
+            y += 6f
+        }
+        // 底部一排按钮，从左往右排
+        var bx = x
+        val by = box.bottom - 48f
+        fun button(label: String, primary: Boolean, action: () -> Unit) {
+            val shown = I18n.text(label)
+            val bw = ui.width(shown, 12f, Theme.FONT_MEDIUM) + 28f
+            val b = LayoutBounds(bx, by, bw, 28f)
+            ctx.drawShape(b, ShapeStyle(if (primary) SPOTIFY_GREEN else if (ui.hover(b)) Theme.CARD_HOVER else Theme.CARD, 14f))
+            ui.text(shown, b.x + 14f, b.y + 9f, 12f, if (primary) Color(0.07f, 0.07f, 0.07f, 1f) else Theme.TEXT_PRIMARY, Theme.FONT_MEDIUM)
+            hits += b to action
+            bx += bw + 8f
+        }
+
+        if (SpotifyAuth.clientId.isEmpty()) {
+            para(I18n.text("Spotify only allows playback in its own app. Dango controls your Spotify app (Premium required) and shows lyrics in game."))
+            para("1. " + I18n.text("Create an app in the Spotify developer dashboard (Web API)."), Theme.TEXT_PRIMARY)
+            para("2. " + I18n.text("Add this Redirect URI:") + " " + SpotifyAuth.REDIRECT_URI, Theme.TEXT_PRIMARY)
+            para("3. " + I18n.text("Copy the app's Client ID, then click Paste Client ID."), Theme.TEXT_PRIMARY)
+            if (clientIdError) para(I18n.text("The clipboard doesn't contain a Client ID (32 letters and digits)."), RED)
+            button("Paste Client ID", true) {
+                clientIdError = !SpotifyAuth.setClientId(DangoClient.platform.clipboard)
+                if (!clientIdError) SpotifyAuth.start()
+            }
+            button("Open dashboard", false) { SpotifyAuth.openInBrowser(SpotifyAuth.DASHBOARD_URL) }
+            button("Copy Redirect URI", false) { DangoClient.platform.clipboard = SpotifyAuth.REDIRECT_URI }
+            return
+        }
+
+        val (msg, color) = when (state) {
+            NeteaseLogin.State.WAITING -> I18n.text("Finish logging in in your browser. If it didn't open, copy the link into your browser.") to Theme.TEXT_PRIMARY
+            NeteaseLogin.State.SCANNED -> I18n.text("Logging in…") to Theme.GREEN
+            NeteaseLogin.State.EXPIRED -> I18n.text("Login timed out. Please try again.") to RED
+            NeteaseLogin.State.ERROR -> I18n.message(SpotifyAuth.message.ifEmpty { "Spotify login failed. Please try again." }) to RED
+            else -> I18n.text("请稍候…") to Theme.TEXT_PRIMARY
+        }
+        para(msg, color, 13f)
+        para(I18n.text("Spotify only allows playback in its own app. Dango controls your Spotify app (Premium required) and shows lyrics in game."))
+        para(I18n.text("Client ID") + ": " + SpotifyAuth.clientId.take(6) + "…" + SpotifyAuth.clientId.takeLast(4), Theme.TEXT_TERTIARY, 11f)
+        para(I18n.text("Redirect URI") + ": " + SpotifyAuth.REDIRECT_URI, Theme.TEXT_TERTIARY, 11f)
+        when (state) {
+            NeteaseLogin.State.WAITING -> {
+                button("Open browser", true) { SpotifyAuth.openInBrowser(SpotifyAuth.authUrl) }
+                button("Copy link", false) { DangoClient.platform.clipboard = SpotifyAuth.authUrl }
+            }
+            NeteaseLogin.State.SCANNED, NeteaseLogin.State.LOADING -> {}
+            else -> button("Try again", true) { SpotifyAuth.start() }
+        }
+        if (state != NeteaseLogin.State.SCANNED) button("Change Client ID", false) {
+            SpotifyAuth.cancel()
+            SpotifyAuth.clearClientId()
+            clientIdError = false
+        }
+    }
+
+    private var clientIdError = false
 
     fun mouseClicked(mx: Int, my: Int, button: Int) {
         if (button == 0) hits.firstOrNull { it.first.contains(mx, my) }?.second?.invoke()
