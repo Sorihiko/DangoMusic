@@ -311,9 +311,9 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         val language = player.take(listOf("language"))
         val playback = player.take(listOf("volume", "audioQuality", "normalize", "audioOutput"))
         val environment = player.take(listOf("envAudio", "envRain", "envStrength", "envRays"))
-        // 别的播放器只在 Windows 10+ 读得到，其它系统不显示
-        val otherPlayers = player.take(listOf("systemMedia", "systemMediaOffset"))
-            .takeIf { me.sorihiko.dango.music.SystemMedia.supported }
+        // 别的播放器（系统媒体）只在 Windows 10+ 读得到，其它系统只有 Spotify 那一项
+        val windowsMedia = me.sorihiko.dango.music.SystemMedia.supported
+        val otherPlayers = player.take(if (windowsMedia) listOf("spotifyConnect", "systemMedia", "systemMediaOffset") else listOf("spotifyConnect"))
         val hotkeys = player.take()
         return listOf(
             Section("General", "Language and updates", listOf(
@@ -323,7 +323,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
             Section("Playback", "Volume, quality and sound effects", listOfNotNull(
                 Group("Player", "Volume and quality", player.m, false, playback),
                 Group("Environment audio", "Sound around you", player.m, false, environment),
-                otherPlayers?.let { Group("Other players", "Windows media", player.m, false, it) },
+                Group("Other players", if (windowsMedia) "Spotify and Windows media" else "Spotify", player.m, false, otherPlayers),
             )),
             Section("3D lyrics", "Floating in the world", world, lyricSwitch("worldMode")),
             Section("Lyric effects", "Glow and animation for 3D lyrics", effects),

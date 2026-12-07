@@ -6,14 +6,17 @@ import me.sorihiko.dango.i18n.I18n
 object CloudDrives {
     const val QQ_ID = -163004L
     const val KUGOU_ID = -163005L
+    /** Spotify 没有云盘；这个 ID 不会出现在任何歌单里 */
+    const val SPOTIFY_ID = -163006L
     fun id(source: MusicSource): Long = when (source) {
         MusicSource.NETEASE -> NeteaseApi.CLOUD_ID
         MusicSource.QQ -> QQ_ID
         MusicSource.KUGOU -> KUGOU_ID
+        MusicSource.SPOTIFY -> SPOTIFY_ID
     }
     fun entry(source: MusicSource): NeteasePlaylist? {
-        val loggedIn = if (source == MusicSource.NETEASE) NeteaseApi.loggedIn else NativeAccounts.get(source) != null
-        return if (loggedIn) NeteasePlaylist(id(source), I18n.text("Cloud drive"), 0, "", false) else null
+        if (source == MusicSource.SPOTIFY) return null
+        return if (MusicSources.loggedIn(source)) NeteasePlaylist(id(source), I18n.text("Cloud drive"), 0, "", false) else null
     }
     fun note(source: MusicSource): String = when (source) {
         MusicSource.QQ -> "Only uploads matched to QQ Music's catalog are shown. Original unmatched files are not supported."

@@ -1,0 +1,9 @@
+# Spotify 音源用的 Client ID（可选）。
+# 玩家也可以在播放器的 Spotify 登录窗口里直接粘贴自己的 Client ID，那样就不需要这个文件。
+#
+# 放在 .minecraft/config/dangomusic/spotify.properties，
+# 或者构建时复制成 common/core/src/main/resources/spotify.properties 打进 jar。
+#
+# 在 https://developer.spotify.com/dashboard 新建 App（Web API），
+# Redirect URI 填 http://127.0.0.1:43117/callback
+clientId=

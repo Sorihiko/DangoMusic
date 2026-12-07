@@ -213,7 +213,7 @@ object SystemMedia {
     // ---------------------------------------------------------------- 配歌
 
     /** 拿"歌名 歌手"去当前音源搜，歌名对得上、歌手也对得上的才算；时长接近的优先 */
-    private fun match(title: String, artist: String, durationMs: Long, source: MusicSource): NeteaseTrack? {
+    internal fun match(title: String, artist: String, durationMs: Long, source: MusicSource): NeteaseTrack? {
         val query = if (artist.isEmpty()) title else "$title $artist"
         val results = MusicSources.api(source).search(query).take(15)
         val wantTitle = norm(title)

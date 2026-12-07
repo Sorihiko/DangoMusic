@@ -159,7 +159,7 @@ internal class PlayerBar(private val screen: MusicScreen, private val module: Ne
         // 左边界：播放模式按钮（中间那组最左边）再留一点空
         val leftLimit = cx - 98f - 16f - 10f
         // 歌名后面的小按钮：红心、加到歌单的 +；放不下（窗口太窄）就不显示，免得压到播放模式按钮
-        val likeWanted = t != null && !MusicPlayer.external && MusicSources.api(t.source).canLike
+        val likeWanted = t != null && MusicPlayer.libraryActions(t) && MusicSources.api(t.source).canLike
         val addWanted = add.available(t)
         val room = leftLimit - infoX - 40f - 12f
         val likeShown = likeWanted && room >= 32f

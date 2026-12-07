@@ -2,7 +2,7 @@
 
 <h1 align="center">Dango Music</h1>
 
-<p align="center"><em>A Minecraft mod that brings NetEase Cloud Music, QQ Music and Kugou into the game: music player, 3D in-world lyrics, cockpit lyrics, song card HUD, Dynamic Island and Listen Together.</em></p>
+<p align="center"><em>A Minecraft mod that brings NetEase Cloud Music, QQ Music, Kugou and Spotify into the game: music player, 3D in-world lyrics, cockpit lyrics, song card HUD, Dynamic Island and Listen Together.</em></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Sorihiko/DangoMusic?style=for-the-badge&label=license&labelColor=555555&color=FF5C8A" alt="License"></a>
@@ -10,7 +10,7 @@
   <a href="https://github.com/Sorihiko/DangoMusic/releases"><img src="https://img.shields.io/github/v/release/Sorihiko/DangoMusic?style=for-the-badge&label=dango&labelColor=555555&color=FF5C8A" alt="Version"></a>
 </p>
 
-在 Minecraft 里听网易云音乐 / QQ 音乐 / 酷狗的 mod：播放器、漂浮在世界里的 3D 歌词、驾驶舱歌词、Song card、灵动岛，还能和朋友一起听歌。
+在 Minecraft 里听网易云音乐 / QQ 音乐 / 酷狗 / Spotify 的 mod：播放器、漂浮在世界里的 3D 歌词、驾驶舱歌词、Song card、灵动岛，还能和朋友一起听歌。
 
 <p align="center"><img src="docs/screenshots/lyrics-3d.jpg" alt="3D 歌词" width="100%"></p>
 
@@ -21,7 +21,7 @@
 ## 功能
 
 - **播放器**（默认按 `M`，主菜单也能打开）：首页、推荐、排行榜、歌单、搜索，列表 / 封面墙两种视图；右键歌曲可以下一首播放、加到歌单、查看专辑
-- **三个音源**：网易云 / QQ 音乐 / 酷狗，都在游戏内扫码登录（会员歌曲需要对应平台的会员）
+- **四个音源**：网易云 / QQ 音乐 / 酷狗在游戏内扫码登录（会员歌曲需要对应平台的会员）；Spotify 在浏览器里登录，见下面的 [Spotify](#spotify)
 - **歌词**：逐字歌词，3D 歌词漂浮在世界里，带发光、抖动、文闪等效果；驾驶舱歌词贴在屏幕一侧
 - **Song card / 灵动岛**：屏幕上显示正在播放，打开聊天栏可以直接拖到别的位置
 - **歌手页 / 专辑页**：点歌手名看热门歌曲、专辑和简介，点专辑名看整张专辑
@@ -46,6 +46,20 @@
 | 26.3 | `+26.3-fabric.jar` | `+26.3-neoforge.jar` |
 
 26.2 / 26.3 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
+
+## Spotify
+
+Spotify 不允许第三方程序直接播放它的音频，所以 Spotify 音源的歌是**在你自己的 Spotify App 里放的**（电脑、手机都可以，Spotify Connect），Dango 负责搜索、歌单、红心、切歌，并在游戏里显示歌词（来自 [LRCLIB](https://lrclib.net)，查不到时用网易云的歌词）、封面、Song card 和灵动岛。
+
+- 控制播放需要 **Spotify Premium**
+- 每个人要用自己的 Spotify 开发者 App（Spotify 限制一个 Client ID 的用户数）：
+  1. 在 [Spotify 开发者后台](https://developer.spotify.com/dashboard) 新建一个 App，API 选 **Web API**
+  2. Redirect URI 填 `http://127.0.0.1:43117/callback`
+  3. 复制 Client ID，在播放器里切到 Spotify 音源、点"登录"，再点"粘贴 Client ID"，然后在打开的浏览器里登录
+  4. 开发模式的 App 只有 App 的主人和在 User Management 里加过的账号能用
+- 设置 → 播放 → 其它播放器里的"显示 Spotify 正在放的歌"：打开时，不是从 Dango 开始放的 Spotify 歌（比如在手机上放的）也会显示歌词
+- 整合包作者也可以把 `clientId=...` 写进 `.minecraft/config/dangomusic/spotify.properties`（模板见 [spotify.properties.example](spotify.properties.example)）
+- Spotify 的歌不能在"一起听歌"里分享
 
 ## 构建
 
