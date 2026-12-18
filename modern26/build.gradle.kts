@@ -14,7 +14,7 @@ import java.util.Properties
  *   versions/<名字>/        加载器入口和 mod 信息文件
  */
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.18-SNAPSHOT" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     id("net.neoforged.moddev") version "2.0.148" apply false
     kotlin("jvm") version "2.3.21" apply false
     id("com.gradleup.shadow") version "9.2.2" apply false
@@ -74,6 +74,13 @@ subprojects {
     if (loader == "neoforge") {
         extensions.configure<NeoForgeExtension> {
             version = property("neoforge_version") as String
+        }
+    } else {
+        val tweaker = file("src/main/resources/dangomusic.classtweaker")
+        if (tweaker.isFile) {
+            extensions.configure<net.fabricmc.loom.api.LoomGradleExtensionAPI> {
+                accessWidenerPath.set(tweaker)
+            }
         }
     }
 

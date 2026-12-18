@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.level.block.LeavesBlock
-import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.TitleScreen
 
@@ -108,11 +108,11 @@ object ModernPlatform : Platform {
         }
 
     // 树冠先按透声处理，避免森林被测成室内；同时兼容继承树叶类或注册树叶标签的模组方块。
-    private fun isAcousticLeaves(state: net.minecraft.world.level.block.state.BlockState): Boolean =
+    private fun isAcousticLeaves(state: BlockState): Boolean =
         state.block is LeavesBlock || state.`is`(BlockTags.LEAVES)
 
     private val probe = BlockPos.MutableBlockPos()
-    private val absorptionCache = java.util.IdentityHashMap<net.minecraft.world.level.block.state.BlockState, Float>()
+    private val absorptionCache = java.util.IdentityHashMap<BlockState, Float>()
 
     override fun soundAbsorption(x: Int, y: Int, z: Int): Float {
         val level = mc.level ?: return -1f
@@ -120,7 +120,7 @@ object ModernPlatform : Platform {
         val state = level.getBlockState(probe)
         return absorptionCache.getOrPut(state) {
             if (state.isAir || isAcousticLeaves(state) || !state.fluidState.isEmpty || state.getCollisionShape(level, probe).isEmpty) -1f
-            else soundAbsorptionOf(state.soundType)
+            else soundAbsorptionOf(state)
         }
     }
 
@@ -156,7 +156,7 @@ object ModernPlatform : Platform {
  * 方块按脚步声的材质分几类，吸音系数参考常见建筑材料（中频）：
  * 石头、砖约 2~3%，金属 4%，玻璃 5%，木头约 12%，泥土、草约 30%，沙砾 35%，苔藓 45%，雪 50%，羊毛约 70%
  */
-private fun soundAbsorptionOf(sound: SoundType): Float = when (sound) {
+private fun soundAbsorptionOf(state: BlockState): Float = when (state.soundType) {
     SoundType.STONE, SoundType.DEEPSLATE, SoundType.TUFF, SoundType.CALCITE, SoundType.BASALT,
     SoundType.NETHER_BRICKS, SoundType.NETHERRACK -> 0.03f
     SoundType.METAL, SoundType.COPPER -> 0.04f

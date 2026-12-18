@@ -1,0 +1,7 @@
+classTweaker v1 official
+
+# Share the game's GL state and framebuffer cache. Fall back to buffer readback
+# when a renderer replaces the vanilla projection upload.
+accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice backend Lcom/mojang/renderpearl/backend/api/GpuDeviceBackend;
+accessible class com/mojang/renderpearl/backend/opengl/GlDevice
+accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
