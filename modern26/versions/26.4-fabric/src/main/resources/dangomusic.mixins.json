@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "me.sorihiko.dango.fabric.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "MusicManagerMixin",
+    "GameRendererMixin",
+    "LivingEntityRendererMixin",
+    "HudMixin",
+    "ScreenMixin",
+    "WindowMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -62,6 +62,7 @@ import java.nio.ByteBuffer
 
 /** 1.21.5 起 GlStateManager 在 opengl 包里 */
 internal typealias GlStateManager = com.mojang.blaze3d.opengl.GlStateManager
+internal typealias SoundType = net.minecraft.world.level.block.SoundType
 
 /** 同步原版 GlStateManager 记的混合 / 颜色写入状态（26.2 起按每个颜色输出分开记） */
 internal object GlCache {

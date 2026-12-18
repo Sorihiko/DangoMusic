@@ -44,12 +44,23 @@
 | 26.1 / 26.1.1 / 26.1.2 | `+26.1.2-fabric.jar` | `+26.1.2-neoforge.jar` |
 | 26.2 | `+26.2-fabric.jar` | `+26.2-neoforge.jar` |
 | 26.3 | `+26.3-fabric.jar` | `+26.3-neoforge.jar` |
+| 26.4 | `+26.4-fabric.jar` | — |
 
-26.2 / 26.3 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
+26.2 / 26.3 / 26.4 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
 
 ## 构建
 
 需要 JDK 8、21、25，运行 `build-all.bat`，jar 收集到 `dist/`（JDK 不在默认位置时设置 `DANGO_JDK21` / `DANGO_JDK25`）。
+
+### 单独构建 26.4 Fabric
+
+单独构建时只需 JDK 25。将 `JAVA_HOME` 设为 JDK 根目录，在仓库根目录用 PowerShell 运行以下命令。
+
+```powershell
+.\modern26\gradlew.bat -p modern26 "-Ptarget=26.4-fabric" :26.4-fabric:build
+```
+
+在 `modern26/versions/26.4-fabric/build/libs/` 中找到以 `+26.4-fabric.jar` 结尾的文件，放入客户端的 `mods` 目录，搭配 Fabric Loader 0.20.1 和 Fabric API 0.169.4+26.4 使用。
 
 <details>
 <summary>启用一起听歌（Firebase）</summary>

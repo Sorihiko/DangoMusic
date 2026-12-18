@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL30
 
 /** 这个版本的 GlStateManager 在 platform 包里 */
 internal typealias GlStateManager = com.mojang.blaze3d.platform.GlStateManager
+internal typealias SoundType = net.minecraft.world.level.block.SoundType
 
 /** 同步原版 GlStateManager 记的混合 / 颜色写入状态（各版本参数不一样） */
 internal object GlCache {
