@@ -44,12 +44,34 @@
 | 26.1 / 26.1.1 / 26.1.2 | `+26.1.2-fabric.jar` | `+26.1.2-neoforge.jar` |
 | 26.2 | `+26.2-fabric.jar` | `+26.2-neoforge.jar` |
 | 26.3 | `+26.3-fabric.jar` | `+26.3-neoforge.jar` |
+| 26.4 | `+26.4-fabric.jar` | `+26.4-neoforge.jar` |
+| 26.4.1 | `+26.4.1-fabric.jar` | `+26.4.1-neoforge.jar` |
 
-26.2 / 26.3 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
+26.2 / 26.3 / 26.4 / 26.4.1 选 Vulkan 时也能正常显示（3D 歌词会盖在手上）。配置存在 `.minecraft/config/dangomusic/`。登录信息单独存在用户目录里（Windows 是 `%APPDATA%\DangoMusic`，macOS 是 `~/Library/Application Support/DangoMusic`，Linux 是 `~/.local/share/dangomusic`），不会跟着整合包一起导出；同一台电脑上的整合包共用一份登录。
 
 ## 构建
 
 需要 JDK 8、21、25，运行 `build-all.bat`，jar 收集到 `dist/`（JDK 不在默认位置时设置 `DANGO_JDK21` / `DANGO_JDK25`）。
+
+### 单独构建 26.4 和 26.4.1
+
+只需 JDK 25。将 `JAVA_HOME` 设为 JDK 根目录，在仓库根目录用 PowerShell 运行所需版本的命令。
+
+```powershell
+.\modern26\gradlew.bat -p modern26 "-Ptarget=26.4-fabric" :26.4-fabric:build
+.\modern26\gradlew.bat -p modern26 "-Ptarget=26.4-neoforge" :26.4-neoforge:build
+.\modern26\gradlew.bat -p modern26 "-Ptarget=26.4.1-fabric" :26.4.1-fabric:build
+.\modern26\gradlew.bat -p modern26 "-Ptarget=26.4.1-neoforge" :26.4.1-neoforge:build
+```
+
+从 `modern26/versions/<目标>/build/libs/` 取出文件名以 `+<目标>.jar` 结尾的文件，放进对应客户端的 `mods` 目录。每个实例只选一个加载器版本。
+
+| Minecraft | Fabric Loader | Fabric API | NeoForge |
+|---|---|---|---|
+| 26.4 | 0.20.1 | 0.169.4+26.4 | 26.4.0.34-beta |
+| 26.4.1 | 0.20.1 | 0.170.1+26.4.1 | 26.4.1.5-beta |
+
+26.4.1 通过 `compat` 复用 26.4 的游戏适配代码，通过 `platform_sources` 复用对应加载器的入口、Mixin 和资源。每个目标使用自己的依赖版本和游戏版本限制。
 
 <details>
 <summary>启用一起听歌（Firebase）</summary>

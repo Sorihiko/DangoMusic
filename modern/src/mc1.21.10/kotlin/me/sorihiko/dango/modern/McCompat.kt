@@ -51,6 +51,7 @@ import java.lang.reflect.Modifier
 
 /** 1.21.5 起 GlStateManager 搬到了 opengl 包 */
 internal typealias GlStateManager = com.mojang.blaze3d.opengl.GlStateManager
+internal typealias SoundType = net.minecraft.world.level.block.SoundType
 
 /** 同步原版 GlStateManager 记的混合 / 颜色写入状态（各版本参数不一样） */
 internal object GlCache {

@@ -14,7 +14,7 @@ import java.util.Properties
  *   versions/<名字>/        加载器入口和 mod 信息文件
  */
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.18-SNAPSHOT" apply false
+    id("net.fabricmc.fabric-loom") version "1.19.7" apply false
     id("net.neoforged.moddev") version "2.0.148" apply false
     kotlin("jvm") version "2.3.21" apply false
     id("com.gradleup.shadow") version "9.2.2" apply false
@@ -53,7 +53,14 @@ subprojects {
         sourceSets.getByName("main").kotlin.srcDir(shared.resolve("mc$compat/kotlin"))
         compilerOptions { jvmTarget.set(JvmTarget.fromTarget(javaVersion.toString())) }
     }
+    // 小版本可以复用同一加载器的入口和资源，依赖与版本范围仍由各目标单独指定。
+    val sharedPlatform = findProperty("platform_sources")?.let { rootProject.file("versions/$it/src/main") }
+    val platformSrc = sharedPlatform ?: file("src/main")
     extensions.configure<SourceSetContainer> {
+        if (sharedPlatform != null) {
+            getByName("main").java.srcDir(sharedPlatform.resolve("java"))
+            getByName("main").resources.srcDir(sharedPlatform.resolve("resources"))
+        }
         getByName("main").resources.srcDir(shared.resolve("main/resources"))
     }
     extensions.configure<JavaPluginExtension> {
@@ -74,6 +81,15 @@ subprojects {
     if (loader == "neoforge") {
         extensions.configure<NeoForgeExtension> {
             version = property("neoforge_version") as String
+            val at = platformSrc.resolve("resources/META-INF/accesstransformer.cfg")
+            if (at.isFile) setAccessTransformers(at)
+        }
+    } else {
+        val tweaker = platformSrc.resolve("resources/dangomusic.classtweaker")
+        if (tweaker.isFile) {
+            extensions.configure<net.fabricmc.loom.api.LoomGradleExtensionAPI> {
+                accessWidenerPath.set(tweaker)
+            }
         }
     }
 
@@ -95,6 +111,8 @@ subprojects {
         val props = mapOf(
             "version" to modVersion,
             "minecraft_range" to mcRange,
+            "neoforge_version" to project.findProperty("neoforge_version")?.toString().orEmpty(),
+            "fabric_api_min" to project.findProperty("fabric_api_version")?.toString()?.substringBefore('+').orEmpty(),
             "java_version" to javaVersion.toString(),
             "target" to "$mcVersion-$loader",
         )

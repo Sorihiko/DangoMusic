@@ -59,6 +59,7 @@ import java.nio.ByteBuffer
 
 /** 26.3 起渲染层改名叫 renderpearl，GlStateManager 搬到了 renderpearl.backend.opengl */
 internal typealias GlStateManager = com.mojang.renderpearl.backend.opengl.GlStateManager
+internal typealias SoundType = net.minecraft.world.level.block.SoundType
 
 /** 同步原版 GlStateManager 记的混合 / 颜色写入状态（26.2 起按每个颜色输出分开记） */
 internal object GlCache {
