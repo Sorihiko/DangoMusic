@@ -20,7 +20,7 @@ includeBuild("../common")
 // 代码照样用 modern/src 里的（共用部分 + src/mc<版本>/）。
 val targets = listOf(
     "26.1.2-fabric", "26.1.2-neoforge", "26.2-fabric", "26.2-neoforge",
-    "26.3-fabric", "26.3-neoforge", "26.4-fabric",
+    "26.3-fabric", "26.3-neoforge", "26.4-fabric", "26.4-neoforge", "26.4.1-fabric", "26.4.1-neoforge",
 )
 // 单独构建一个版本时，避免下载和配置其他版本的游戏及依赖。
 val target = providers.gradleProperty("target").orNull
