@@ -51,6 +51,9 @@ import org.lwjgl.opengl.GL15
 import org.lwjgl.opengl.GL30
 import org.lwjgl.opengl.GL31
 import org.lwjgl.opengl.GL33
+import org.lwjgl.sdl.SDLEvents
+import org.lwjgl.sdl.SDL_Event
+import org.lwjgl.sdl.SDL_EventFilter
 
 import java.lang.reflect.Field
 import java.lang.reflect.Method
@@ -644,34 +647,52 @@ internal object OffscreenGl {
 
     fun create(): Boolean {
         if (window != 0L) return true
+        var w = 0L
+        var context = 0L
         return try {
             org.lwjgl.sdl.SDLVideo.SDL_GL_ResetAttributes()
             org.lwjgl.sdl.SDLVideo.SDL_GL_SetAttribute(org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_MAJOR_VERSION, 3)
             org.lwjgl.sdl.SDLVideo.SDL_GL_SetAttribute(org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_MINOR_VERSION, 3)
             org.lwjgl.sdl.SDLVideo.SDL_GL_SetAttribute(org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_PROFILE_MASK, org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_PROFILE_CORE)
             org.lwjgl.sdl.SDLVideo.SDL_GL_SetAttribute(org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_FLAGS, org.lwjgl.sdl.SDLVideo.SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG)
-            val w = org.lwjgl.sdl.SDLVideo.SDL_CreateWindow("Dango Music (offscreen)", 16, 16,
+            w = org.lwjgl.sdl.SDLVideo.SDL_CreateWindow("Dango Music (offscreen)", 16, 16,
                 org.lwjgl.sdl.SDLVideo.SDL_WINDOW_OPENGL or org.lwjgl.sdl.SDLVideo.SDL_WINDOW_HIDDEN)
             if (w == 0L) {
                 DangoLogger.warn("Dango Music: cannot create an offscreen OpenGL window: {}", org.lwjgl.sdl.SDLError.SDL_GetError() ?: "?")
                 return false
             }
-            val context = org.lwjgl.sdl.SDLVideo.SDL_GL_CreateContext(w)
-            if (context == 0L) {
-                DangoLogger.warn("Dango Music: cannot create an offscreen OpenGL context: {}", org.lwjgl.sdl.SDLError.SDL_GetError() ?: "?")
-                org.lwjgl.sdl.SDLVideo.SDL_DestroyWindow(w)
-                return false
+            val windowId = org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(w)
+            check(windowId != 0) { org.lwjgl.sdl.SDLError.SDL_GetError() ?: "SDL_GetWindowID failed" }
+            try {
+                context = org.lwjgl.sdl.SDLVideo.SDL_GL_CreateContext(w)
+                check(context != 0L) { org.lwjgl.sdl.SDLError.SDL_GetError() ?: "SDL_GL_CreateContext failed" }
+                check(org.lwjgl.sdl.SDLVideo.SDL_GL_MakeCurrent(w, context)) {
+                    org.lwjgl.sdl.SDLError.SDL_GetError() ?: "SDL_GL_MakeCurrent failed"
+                }
+                GL.createCapabilities()
+            } finally {
+                discardWindowEvents(windowId)
             }
-            org.lwjgl.sdl.SDLVideo.SDL_GL_MakeCurrent(w, context)
-            GL.createCapabilities()
-            window = w
             DangoLogger.info("Dango Music: drawing through an offscreen OpenGL context on Vulkan: {} / {}",
                 GL11.glGetString(GL11.GL_RENDERER) ?: "?", GL11.glGetString(GL11.GL_VERSION) ?: "?")
+            window = w
             true
         } catch (t: Throwable) {
+            if (context != 0L) org.lwjgl.sdl.SDLVideo.SDL_GL_DestroyContext(context)
+            if (w != 0L) org.lwjgl.sdl.SDLVideo.SDL_DestroyWindow(w)
             DangoLogger.error("Dango Music: offscreen OpenGL failed: {}", t)
             false
         }
+    }
+
+    // 26.3 的 Window.handleEvent 不区分窗口，隐藏窗口的尺寸事件会把主画面缩成 16×16。
+    // 只过滤初始化期间该窗口已入队的事件，保留主窗口的缩放等事件。
+    private fun discardWindowEvents(windowId: Int) {
+        SDL_EventFilter.create { _, address ->
+            val event = SDL_Event.create(address)
+            event.type() !in SDLEvents.SDL_EVENT_WINDOW_FIRST..SDLEvents.SDL_EVENT_WINDOW_LAST ||
+                event.window().windowID() != windowId
+        }.use { SDLEvents.SDL_FilterEvents(it, 0L) }
     }
 }
 
