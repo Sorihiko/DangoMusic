@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -19,6 +20,7 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.UUID;
 
@@ -49,10 +51,15 @@ final class PartyNetwork {
         if (registered) return;
         registered = true;
         modBus.addListener(PartyNetwork::onRegister);
-        modBus.addListener(PartyNetwork::onRegisterClient);
+        boolean client = FMLEnvironment.getDist().isClient();
+        if (client) {
+            modBus.addListener(PartyNetwork::onRegisterClient);
+        }
         NeoForge.EVENT_BUS.addListener(PartyNetwork::onLoggedOut);
         NeoForge.EVENT_BUS.addListener(PartyNetwork::onServerStopped);
-        NeoForge.EVENT_BUS.addListener(PartyNetwork::onClientLoggingOut);
+        if (client) {
+            NeoForge.EVENT_BUS.addListener(PartyNetwork::onClientLoggingOut);
+        }
         PartyNet.INSTANCE.setLink(new PartyNet.Link() {
             @Override
             public boolean toServer(String frame) {
@@ -64,7 +71,8 @@ final class PartyNetwork {
 
             @Override
             public void toPlayer(UUID player, String frame) {
-                MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+                // 集成服和专用服都从这里拿到当前服务器；Minecraft.getInstance() 只能在客户端用
+                MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
                 ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(player);
                 if (p != null && p.connection.hasChannel(Frame.TYPE)) PacketDistributor.sendToPlayer(p, new Frame(frame));
             }

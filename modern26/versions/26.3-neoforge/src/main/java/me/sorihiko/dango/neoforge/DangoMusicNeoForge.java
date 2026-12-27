@@ -5,27 +5,33 @@ import me.sorihiko.dango.modern.ModernKeyBindings;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
 /**
  * NeoForge 入口：启动 mod，把 NeoForge 的事件转成 mod 自己的事件。
- * 只在客户端加载（dist = CLIENT），其它代码（画图、按键、界面）和 Fabric 版共用。
+ * 服务端也会构造这个类（用于「一起听歌」的服务器同步通道）；
+ * 客户端专属的按键、渲染和声音监听只在客户端注册，其它代码和 Fabric 版共用。
  */
-@Mod(value = "dangomusic", dist = Dist.CLIENT)
+@Mod("dangomusic")
 public class DangoMusicNeoForge {
 
     public DangoMusicNeoForge(IEventBus modBus) {
-        modBus.addListener((RegisterKeyMappingsEvent event) -> ModernKeyBindings.register(event::register));
+        boolean client = FMLEnvironment.getDist().isClient();
+        if (client) {
+            modBus.addListener((RegisterKeyMappingsEvent event) -> ModernKeyBindings.register(event::register));
+        }
         PartyNetwork.register(modBus);
-        // 这个版本的 NeoForge 加载 mod 时游戏本体（Minecraft）还没创建，
-        // 读配置文件夹等都要用到它，所以等第一个游戏 tick 再启动
-        NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onClientTick);
-        NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onPlaySound);
-        NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onRenderLevel);
+        if (client) {
+            // 这个版本的 NeoForge 加载 mod 时游戏本体（Minecraft）还没创建，
+            // 读配置文件夹等都要用到它，所以等第一个游戏 tick 再启动
+            NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onClientTick);
+            NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onPlaySound);
+            NeoForge.EVENT_BUS.addListener(DangoMusicNeoForge::onRenderLevel);
+        }
     }
 
     /** 原版音乐让路：放歌时拦掉原版要开始放的背景音乐（音乐盒是 RECORDS，不受影响） */
